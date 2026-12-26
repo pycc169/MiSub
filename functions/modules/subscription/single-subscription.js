@@ -79,9 +79,12 @@ export async function handleSingleSubscriptionMode(
     // HTTP订阅：D1 节点持久化开启时只读快照；否则实时拉取（失败回退保护性缓存）。
     const settings = (await storageAdapter.get(KV_KEY_SETTINGS)) || {};
     if (isNodePersistenceEnabled(env, settings)) {
-        const snapshot =
-            (await getNodeSnapshotForOutput(env, subscription)) ||
-            (await ensureSnapshotForOutput(env, subscription, { reason: 'single' }));
+        // 与订阅组预览/输出链路一致：配置指纹变了（如改了 exclude/算子）就重新拉一次，
+        // 不再一直返回旧快照
+        let snapshot = await getNodeSnapshotForOutput(env, subscription);
+        if (!snapshot || snapshot.fingerprintMatches === false) {
+            snapshot = await ensureSnapshotForOutput(env, subscription, { reason: 'single' });
+        }
         const nodes = snapshot
             ? parseNodeList(snapshot.nodes.join('\n'), {
                   plusAsSpace: Boolean(subscription?.plusAsSpace),

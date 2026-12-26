@@ -293,6 +293,19 @@
                 : 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
         };
     });
+
+    // 最新更新时间：优先用后端快照的 last_success_at（decorate 成 lastUpdate），否则用前端刷新时间
+    const lastUpdateInfo = computed(() => {
+        const raw = props.misub?.lastUpdate;
+        const date = raw ? new Date(raw) : null;
+        if (!date || Number.isNaN(date.getTime())) {
+            return { display: t('subscriptions.lastUpdateEmpty'), fullTime: '' };
+        }
+        return {
+            display: formatNodeCacheDisplayTime(date, new Date()),
+            fullTime: formatFullDateTime(date),
+        };
+    });
 </script>
 
 <template>
@@ -573,6 +586,20 @@
                                 ? t('subscriptions.updating')
                                 : t('subscriptions.nodeCount', { count: misub.nodeCount || 0 })
                         }}
+                    </span>
+                </div>
+                <div
+                    data-testid="subscription-last-update"
+                    class="flex items-center justify-between gap-2 text-xs"
+                >
+                    <span class="shrink-0 text-gray-500 dark:text-gray-400">{{
+                        t('subscriptions.lastUpdateLabel')
+                    }}</span>
+                    <span
+                        class="inline-flex min-w-0 items-center tabular-nums text-gray-700 dark:text-gray-200"
+                        :title="lastUpdateInfo.fullTime || undefined"
+                    >
+                        <span class="truncate">{{ lastUpdateInfo.display }}</span>
                     </span>
                 </div>
                 <div

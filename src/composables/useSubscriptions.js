@@ -257,18 +257,36 @@ export function useSubscriptions(markDirty) {
         markDirty();
     }
 
+    // 与后端 buildNodeConfigFingerprint 对齐：这些字段变了，D1 快照就会失效，
+    // 需要重新拉取一次（否则卡片/预览还显示旧快照，例如改了排除协议）。
+    function buildNodeConfigKey(sub) {
+        const include = typeof sub?.include === 'string' ? sub.include.trim() : '';
+        return JSON.stringify({
+            url: String(sub?.url || '').trim(),
+            customUserAgent: String(sub?.customUserAgent || '').trim(),
+            fetchProxy: String(sub?.fetchProxy || '').trim(),
+            plusAsSpace: sub?.plusAsSpace === true,
+            exclude: String(sub?.exclude || '').trim(),
+            include,
+            operators: Array.isArray(sub?.operators) ? sub.operators : [],
+            nodeTransform: sub?.nodeTransform || null,
+        });
+    }
+
     function updateSubscription(updatedSub) {
         // Verify it exists in our filtered list
         const originalSub = subscriptions.value.find((s) => s.id === updatedSub.id);
         if (originalSub) {
             const urlChanged = originalSub.url !== updatedSub.url;
+            const configChanged =
+                buildNodeConfigKey(originalSub) !== buildNodeConfigKey(updatedSub);
             dataStore.updateSubscription(updatedSub.id, updatedSub);
 
-            if (urlChanged) {
+            if (urlChanged || configChanged) {
                 // Re-fetch from filtered list to get the reactive object
                 const sub = subscriptions.value.find((s) => s.id === updatedSub.id);
                 if (sub) {
-                    sub.nodeCount = 0;
+                    if (urlChanged) sub.nodeCount = 0;
                     handleUpdateNodeCount(sub.id);
                 }
             }
