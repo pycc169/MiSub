@@ -447,9 +447,7 @@
 
                     <!-- Action Buttons (Visible on Hover/Touch) -->
                     <!-- 移动端收成紧凑图标组：负外边距抵掉触控留白，避免挤占徽标/标题宽度 -->
-                    <div
-                        class="-mr-2 -mt-1 flex shrink-0 items-center gap-0 hover-reveal-md sm:mr-0 sm:gap-1 transition-opacity duration-200"
-                    >
+                    <div class="-mr-2 -mt-1 flex shrink-0 items-center gap-0 sm:mr-0 sm:gap-1">
                         <button
                             @click.stop="emit('preview')"
                             class="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full p-2 text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-500 dark:text-gray-400 dark:hover:bg-white/10 sm:min-h-[44px] sm:min-w-[44px] lg:min-h-0 lg:min-w-0"
@@ -609,7 +607,7 @@
             </div>
 
             <div
-                class="grid gap-2 rounded-lg border border-gray-100 bg-gray-50/80 p-2.5 dark:border-white/10 dark:bg-white/5"
+                class="mt-auto grid gap-2 rounded-lg border border-gray-100 bg-gray-50/80 p-2.5 dark:border-white/10 dark:bg-white/5"
             >
                 <div v-if="trafficInfo" class="space-y-1.5">
                     <div class="flex items-end justify-between text-xs">
