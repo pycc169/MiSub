@@ -192,12 +192,12 @@
                 {{ t('profiles.sortingHint') }}
             </div>
             <div
-                class="grid gap-4"
+                class="grid gap-3"
                 :class="
                     compact
                         ? 'grid-cols-1'
                         : displayProfiles.length > 1
-                          ? 'grid-cols-1 md:grid-cols-2'
+                          ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
                           : 'grid-cols-1'
                 "
             >

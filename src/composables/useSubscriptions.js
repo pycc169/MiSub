@@ -51,7 +51,7 @@ export function useSubscriptions(markDirty) {
     });
 
     const subsCurrentPage = ref(1);
-    const subsItemsPerPage = 6;
+    const subsItemsPerPage = 20;
     const enabledSubscriptions = computed(() => subscriptions.value.filter((s) => s.enabled));
 
     /** 保持同一站点订阅相邻，避免分页后多个机场组交错出现。 */

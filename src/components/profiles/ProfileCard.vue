@@ -47,13 +47,13 @@
 
 <template>
     <div
-        class="group flex min-h-[180px] flex-col rounded-xl border border-gray-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary-500/5 dark:border-white/10 dark:bg-gray-900/70"
-        :class="[compact ? 'p-4' : 'p-5', { 'opacity-60 grayscale-[0.5]': !isEnabled }]"
+        class="group flex min-h-[140px] flex-col rounded-xl border border-gray-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary-500/5 dark:border-white/10 dark:bg-gray-900/70"
+        :class="[compact ? 'p-3' : 'p-4', { 'opacity-60 grayscale-[0.5]': !isEnabled }]"
     >
         <div
-            class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between"
+            class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-between"
         >
-            <div class="min-w-0 flex-1 space-y-2">
+            <div class="min-w-0 flex-1 space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
                     <span
                         class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300"
@@ -74,13 +74,13 @@
                     </span>
                 </div>
                 <p
-                    class="truncate text-lg font-semibold text-gray-900 dark:text-white"
+                    class="truncate text-base font-semibold text-gray-900 dark:text-white"
                     :title="profile.name"
                 >
                     {{ profile.name }}
                 </p>
                 <p
-                    class="text-sm text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-1.5"
+                    class="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-1.5"
                 >
                     <span>
                         {{
@@ -201,7 +201,7 @@
         </div>
 
         <div
-            class="mt-4 grid gap-3 rounded-lg border border-gray-100 bg-gray-50/80 p-3 text-sm dark:border-white/10 dark:bg-white/5"
+            class="mt-3 grid gap-2 rounded-lg border border-gray-100 bg-gray-50/80 p-2.5 text-xs dark:border-white/10 dark:bg-white/5"
         >
             <div class="flex items-center justify-between gap-3 text-gray-600 dark:text-gray-300">
                 <span>{{ t('profiles.enabledStatus') }}</span>
@@ -250,13 +250,13 @@
         </div>
 
         <div
-            class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-white/10"
+            class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2.5 dark:border-white/10"
             :class="compact ? 'items-stretch' : ''"
         >
             <div class="flex items-center gap-2 sm:gap-4">
                 <button
                     @click="emit('open-copy')"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-600 transition-colors hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-300 dark:hover:bg-indigo-800/60"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-300 dark:hover:bg-indigo-800/60"
                     :class="compact ? 'w-full justify-center' : ''"
                 >
                     <svg

@@ -486,7 +486,7 @@
             </div>
         </div>
         <div v-if="subscriptions.length > 0 && isSorting">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <draggable
                     tag="div"
                     class="contents"
@@ -604,7 +604,7 @@
                         </div>
                         <div
                             v-show="!isGroupCollapsed(group.key)"
-                            class="grid grid-cols-1 gap-4 border-t border-gray-100/80 p-4 md:grid-cols-2 dark:border-white/10"
+                            class="grid grid-cols-1 gap-3 border-t border-gray-100/80 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10"
                         >
                             <div
                                 v-for="(subscription, index) in group.items"
@@ -631,7 +631,7 @@
                 </template>
                 <div
                     v-if="ungroupedSubscriptions.length > 0"
-                    class="grid grid-cols-1 gap-4 md:grid-cols-2"
+                    class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
                 >
                     <div
                         v-for="(subscription, index) in ungroupedSubscriptions"
@@ -655,7 +655,7 @@
                     </div>
                 </div>
             </template>
-            <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <div
                     v-for="(subscription, index) in paginatedSubscriptions"
                     :key="subscription.id"

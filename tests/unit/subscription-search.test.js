@@ -35,7 +35,7 @@ describe('subscription list search', () => {
     it('sorts each airport subscriptions together while paginating the list', () => {
         const dataStore = useDataStore();
         dataStore.subscriptions = [
-            ...Array.from({ length: 5 }, (_, i) => ({
+            ...Array.from({ length: 12 }, (_, i) => ({
                 id: `other-${i}`,
                 name: `Other ${i}`,
                 url: `https://other${i}.net/sub`,
@@ -45,7 +45,7 @@ describe('subscription list search', () => {
                 name: `Airport ${i}`,
                 url: `https://api.airport.example.com/sub/${i}`,
             })),
-            ...Array.from({ length: 4 }, (_, i) => ({
+            ...Array.from({ length: 9 }, (_, i) => ({
                 id: `tail-${i}`,
                 name: `Tail ${i}`,
                 url: `https://tail${i}.org/sub`,
@@ -53,9 +53,14 @@ describe('subscription list search', () => {
         ];
 
         const { paginatedSubscriptions, filteredSubscriptions } = useSubscriptions(vi.fn());
-        expect(filteredSubscriptions.value.map((item) => item.id)).toHaveLength(12);
+        expect(filteredSubscriptions.value.map((item) => item.id)).toHaveLength(24);
+        // 每页 20 个：机场组排前面，首页 = 3 个机场 + 12 个 other + 5 个 tail
         expect(paginatedSubscriptions.value.map((item) => item.id)).toEqual([
-            'airport-0', 'airport-1', 'airport-2', 'other-0', 'other-1', 'other-2',
+            'airport-0',
+            'airport-1',
+            'airport-2',
+            ...Array.from({ length: 12 }, (_, i) => `other-${i}`),
+            ...Array.from({ length: 5 }, (_, i) => `tail-${i}`),
         ]);
     });
 

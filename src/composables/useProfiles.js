@@ -19,7 +19,7 @@ export function useProfiles(markDirty) {
     const showDeleteProfilesModal = ref(false);
 
     const profilesCurrentPage = ref(1);
-    const profilesItemsPerPage = 6;
+    const profilesItemsPerPage = 20;
 
     const searchQuery = ref('');
     const filteredProfiles = computed(() => {
