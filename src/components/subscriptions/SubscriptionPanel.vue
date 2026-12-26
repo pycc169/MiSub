@@ -115,9 +115,15 @@
     // 一键重命名整组：转发给父组件并刷新折叠标题
     const availableAirportGroups = computed(() => {
         const groups = new Map();
+        const seenNames = new Set();
         props.subscriptions.forEach((item) => {
             const identity = item.airportIdentity;
-            if (identity?.groupId && identity?.name) groups.set(identity.groupId, identity.name);
+            const name = String(identity?.name || '').trim();
+            if (!identity?.groupId || !name) return;
+            // 同名但不同 groupId（多次新建/拆分产生）在下拉框里只保留一项，避免重复选项
+            if (seenNames.has(name)) return;
+            seenNames.add(name);
+            groups.set(identity.groupId, name);
         });
         return [...groups].map(([groupId, name]) => ({ groupId, name }));
     });
@@ -149,10 +155,14 @@
             .map((item) => item.airportIdentity)
             .find((identity) => identity?.groupId === selectedAirportGroup.value);
         if (!selectedAirportGroup.value && !name) return;
-        const groupId = selectedAirportGroup.value || createAirportGroupId();
+        // 新建名称与已有机场同名时复用其 groupId，避免再生成一个同名分组
+        const sameName = name
+            ? availableAirportGroups.value.find((airport) => airport.name === name)
+            : null;
+        const groupId = selectedAirportGroup.value || sameName?.groupId || createAirportGroupId();
         emit('assign-airport-group', [...editingSubscriptionIds.value], {
             groupId,
-            name: existing?.name || name,
+            name: existing?.name || sameName?.name || name,
         });
         showAirportIdentityEditor.value = false;
     };

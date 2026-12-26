@@ -250,4 +250,42 @@ describe('SubscriptionPanel UX', () => {
             [['s1', 's3'], { groupId: 'g1', name: 'Existing' }],
         ]);
     });
+
+    it('dedupes same-name airport groups and reuses an existing group id for the same new name', async () => {
+        const subscriptions = [
+            {
+                id: 's1',
+                name: 'Alpha',
+                url: 'https://alpha.test/a',
+                airportIdentity: { groupId: 'g1', name: '中转' },
+            },
+            {
+                id: 's2',
+                name: 'Beta',
+                url: 'https://beta.test/b',
+                airportIdentity: { groupId: 'g2', name: '中转' },
+            },
+            { id: 's3', name: 'Gamma', url: 'https://gamma.test/c' },
+        ];
+        const wrapper = mountPanel({ subscriptions, paginatedSubscriptions: subscriptions });
+        await wrapper.get('button[title="指定机场分组"]').trigger('click');
+
+        const dialog = () => document.body.querySelector('[role="dialog"]');
+        const options = Array.from(dialog().querySelectorAll('select option')).map((el) =>
+            el.textContent.trim()
+        );
+        expect(options.filter((text) => text === '中转')).toHaveLength(1);
+
+        // 手动输入同名新机场名称时，应复用已有机场的 groupId
+        await new DOMWrapper(dialog().querySelector('input[placeholder="新机场名称"]')).setValue(
+            '中转'
+        );
+        const saveButton = Array.from(dialog().querySelectorAll('button'))
+            .map((el) => new DOMWrapper(el))
+            .find((button) => button.text() === '保存机场归属');
+        await saveButton.trigger('click');
+        expect(wrapper.emitted('assign-airport-group')).toEqual([
+            [['s1', 's2', 's3'], { groupId: 'g1', name: '中转' }],
+        ]);
+    });
 });
