@@ -107,7 +107,7 @@
 
 <template>
     <div
-        class="group relative flex min-h-[88px] items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary-500/5 dark:border-white/10 dark:bg-gray-900/70"
+        class="group relative flex min-h-[72px] items-center justify-between gap-2 rounded-xl border border-gray-100 bg-white p-3 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary-500/5 dark:border-white/10 dark:bg-gray-900/70"
         :class="{
             'opacity-50 grayscale': !node.enabled && !isSelectionMode,
             'ring-2 ring-primary-500 bg-primary-50 dark:bg-primary-900/10':
@@ -142,34 +142,36 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-2 overflow-hidden flex-1 min-w-0">
-            <!-- Group Badge -->
-            <div
-                v-if="node.group"
-                class="max-w-[90px] shrink-0 truncate rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
-                :title="node.group"
-                @click.stop="$emit('filter-group', node.group)"
-            >
-                {{ node.group }}
-            </div>
+        <div class="flex flex-col gap-1.5 overflow-hidden flex-1 min-w-0">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <!-- Group Badge -->
+                <div
+                    v-if="node.group"
+                    class="max-w-[72px] shrink-0 truncate rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+                    :title="node.group"
+                    @click.stop="$emit('filter-group', node.group)"
+                >
+                    {{ node.group }}
+                </div>
 
-            <div
-                class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                :class="protocolStyle.style"
-            >
-                {{ protocolStyle.text }}
+                <div
+                    class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                    :class="protocolStyle.style"
+                >
+                    {{ protocolStyle.text }}
+                </div>
+                <p
+                    class="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900 dark:text-white"
+                    :title="node.name"
+                >
+                    {{ node.name || t('manualNodes.unnamed') }}
+                </p>
             </div>
-            <p
-                class="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900 dark:text-white"
-                :title="node.name"
-            >
-                {{ node.name || t('manualNodes.unnamed') }}
-            </p>
 
             <!-- Ping Result Badge -->
             <div
                 v-if="pingResult"
-                class="flex shrink-0 flex-row items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium"
+                class="flex shrink-0 flex-row items-center gap-1 self-start rounded-md px-1.5 py-0.5 text-[10px] font-medium"
                 :class="{
                     'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400':
                         pingResult.status === 'ok' && pingResult.latency < 300,
@@ -216,11 +218,11 @@
 
         <div
             v-if="!isSelectionMode"
-            class="shrink-0 flex items-center gap-1 hover-reveal-md transition-opacity duration-200"
+            class="shrink-0 flex items-center gap-0.5 hover-reveal-md transition-opacity duration-200"
         >
             <button
                 @click.stop="emit('ping')"
-                class="flex h-10 w-10 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 transition-colors hover:bg-green-500/10 hover:text-green-500 sm:h-11 sm:w-11"
+                class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 transition-colors hover:bg-green-500/10 hover:text-green-500"
                 :title="t('actions.ping')"
                 :aria-label="t('actions.ping')"
                 :disabled="isPinging"
@@ -243,7 +245,7 @@
             </button>
             <button
                 @click.stop="emit('edit')"
-                class="flex h-10 w-10 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-500/10 hover:text-gray-600 dark:hover:text-gray-200 sm:h-11 sm:w-11"
+                class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-500/10 hover:text-gray-600 dark:hover:text-gray-200"
                 :title="t('actions.edit')"
                 :aria-label="t('actions.edit')"
             >
@@ -264,7 +266,7 @@
             </button>
             <button
                 @click.stop="emit('delete')"
-                class="flex h-10 w-10 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 transition-colors hover:bg-red-500/10 hover:text-red-500 sm:h-11 sm:w-11"
+                class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 transition-colors hover:bg-red-500/10 hover:text-red-500"
                 :title="t('actions.delete')"
                 :aria-label="t('actions.delete')"
             >
