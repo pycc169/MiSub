@@ -4,6 +4,7 @@
     import ManualNodeCard from '../ManualNodeCard.vue';
     import ManualNodeList from '../ManualNodeList.vue';
     import PanelPagination from '@/components/shared/PanelPagination.vue';
+    import CardLayoutControls from '@/components/shared/CardLayoutControls.vue';
     import EmptyState from '@/components/ui/EmptyState.vue';
     import { useI18n } from '@/i18n/index.js';
     import { getManualCardGridClass } from '@/utils/card-layout.js';
@@ -179,15 +180,27 @@
         </div>
 
         <PanelPagination
+            v-if="!isSorting && filteredNodes.length > 0"
             variant="panel"
             :current-page="displayPage"
             :total-pages="displayTotalPages"
             :total-items="filteredNodes.length"
             :items-per-page="itemsPerPage"
             :show-total-items="true"
+            :hide-when-single-page="false"
             @change-page="handleChangePage"
             @update:items-per-page="emit('update:itemsPerPage', $event)"
-        />
+        >
+            <template #panel-left>
+                <CardLayoutControls
+                    :items-per-page="itemsPerPage"
+                    :columns="columns"
+                    :show-columns="viewMode === 'card' && !compactGrid"
+                    @update:items-per-page="emit('update:itemsPerPage', $event)"
+                    @update:columns="emit('update:columns', $event)"
+                />
+            </template>
+        </PanelPagination>
     </div>
     <div
         v-else

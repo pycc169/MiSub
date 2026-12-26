@@ -375,13 +375,6 @@
                 <div
                     class="flex flex-wrap items-center gap-2 sm:w-auto justify-end sm:justify-start"
                 >
-                    <CardLayoutControls
-                        v-if="!isSorting && subscriptions.length > 0"
-                        :items-per-page="itemsPerPage"
-                        :columns="columns"
-                        @update:items-per-page="emit('update:itemsPerPage', $event)"
-                        @update:columns="emit('update:columns', $event)"
-                    />
                     <button
                         v-if="subscriptions.length > 1"
                         type="button"
@@ -735,15 +728,25 @@
                 </button>
             </div>
         </div>
-        <div v-if="!isSorting && totalPages > 1" class="mt-4">
+        <div v-if="!isSorting && visibleCount > 0" class="mt-4">
             <PanelPagination
                 variant="panel"
                 :current-page="currentPage"
                 :total-pages="totalPages"
                 :total-items="visibleCount"
                 :show-total-items="true"
+                :hide-when-single-page="false"
                 @change-page="handleChangePage"
-            />
+            >
+                <template #panel-left>
+                    <CardLayoutControls
+                        :items-per-page="itemsPerPage"
+                        :columns="columns"
+                        @update:items-per-page="emit('update:itemsPerPage', $event)"
+                        @update:columns="emit('update:columns', $event)"
+                    />
+                </template>
+            </PanelPagination>
         </div>
         <Modal
             :show="showAirportIdentityEditor"

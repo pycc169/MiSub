@@ -127,13 +127,6 @@
                     <div
                         class="flex flex-wrap items-center gap-2 sm:w-auto justify-end sm:justify-start"
                     >
-                        <CardLayoutControls
-                            v-if="!isSorting && !compact"
-                            :items-per-page="itemsPerPage"
-                            :columns="columns"
-                            @update:items-per-page="emit('update:itemsPerPage', $event)"
-                            @update:columns="emit('update:columns', $event)"
-                        />
                         <button
                             @click="handleAdd"
                             class="shrink-0 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
@@ -256,19 +249,24 @@
                 </button>
             </div>
             <PanelPagination
-                v-if="
-                    !isSorting &&
-                    totalPages > 1 &&
-                    paginatedProfiles &&
-                    paginatedProfiles.length > 0
-                "
+                v-if="!isSorting && !compact && paginatedProfiles && paginatedProfiles.length > 0"
                 variant="panel"
                 :current-page="currentPage"
                 :total-pages="totalPages"
                 :total-items="visibleCount"
                 :show-total-items="true"
+                :hide-when-single-page="false"
                 @change-page="handleChangePage"
-            />
+            >
+                <template #panel-left>
+                    <CardLayoutControls
+                        :items-per-page="itemsPerPage"
+                        :columns="columns"
+                        @update:items-per-page="emit('update:itemsPerPage', $event)"
+                        @update:columns="emit('update:columns', $event)"
+                    />
+                </template>
+            </PanelPagination>
         </div>
         <div
             v-else
