@@ -2,6 +2,7 @@
     import { computed, ref, watch } from 'vue';
     import { useToastStore } from '../../stores/toast.js';
     import { useI18n } from '../../i18n/index.js';
+    import { SUBSCRIPTION_PROTOCOL_PRESETS } from '@/constants/nodeProtocols.js';
     import Modal from '../forms/Modal.vue';
     import EditForm from './SubscriptionEditModal/EditForm.vue';
     import RuleSection from './SubscriptionEditModal/RuleSection.vue';
@@ -35,13 +36,7 @@
         { label: '英国', pattern: '(英国|UK|Britain)', icon: '🇬🇧' },
     ];
 
-    const presetProtocols = [
-        { label: 'SS', pattern: 'proto:ss' },
-        { label: 'VMess', pattern: 'proto:vmess' },
-        { label: 'VLESS', pattern: 'proto:vless' },
-        { label: 'Trojan', pattern: 'proto:trojan' },
-        { label: 'Hysteria', pattern: 'proto:hysteria' },
-    ];
+    const presetProtocols = SUBSCRIPTION_PROTOCOL_PRESETS;
 
     const presetKeywords = [
         { label: '官网', pattern: '官网' },

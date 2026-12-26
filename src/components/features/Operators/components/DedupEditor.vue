@@ -1,6 +1,7 @@
 <script setup>
     import { computed } from 'vue';
     import { useI18n } from '../../../../i18n/index.js';
+    import { PROTOCOL_FILTER_OPTIONS } from '@/constants/nodeProtocols.js';
 
     const props = defineProps({
         modelValue: {
@@ -12,7 +13,7 @@
     const emit = defineEmits(['update:modelValue']);
     const { t } = useI18n();
 
-    const protocolOptions = ['vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'tuic', 'socks5'];
+    const protocolOptions = PROTOCOL_FILTER_OPTIONS;
 
     const params = computed({
         get: () => ({

@@ -105,6 +105,20 @@ describe('Node Cleaner Utils', () => {
             expect(result).toHaveLength(2);
         });
 
+        it('excludes socks5/tuic/anytls/http/https nodes via proto rules (#560)', () => {
+            const mixed = [
+                { protocol: 'socks5', name: 'A' },
+                { protocol: 'tuic', name: 'B' },
+                { protocol: 'anytls', name: 'C' },
+                { protocol: 'http', name: 'D' },
+                { protocol: 'https', name: 'E' },
+                { protocol: 'vless', name: 'F' },
+            ];
+            const rules = buildRuleSet('proto:socks5,tuic,anytls,http,https');
+            const result = filterNodeObjects(mixed, rules, 'exclude');
+            expect(result.map((n) => n.protocol)).toEqual(['vless']);
+        });
+
         it('should treat keep-prefixed protocol rules as include rules when parsing mixed text', () => {
             const nodesWithHy2 = [
                 { protocol: 'vless', name: 'HK VLESS' },

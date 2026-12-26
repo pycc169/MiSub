@@ -1,6 +1,7 @@
 <script setup>
     import { computed } from 'vue';
     import { useI18n } from '../../../../i18n/index.js';
+    import { PROTOCOL_FILTER_OPTIONS } from '@/constants/nodeProtocols.js';
 
     const props = defineProps({
         modelValue: {
@@ -50,7 +51,7 @@
         updateParam(type, current);
     };
 
-    const commonProtocols = ['vless', 'vmess', 'trojan', 'ss', 'hysteria2', 'socks'];
+    const commonProtocols = PROTOCOL_FILTER_OPTIONS;
     const commonRegions = ['香港', '美国', '日本', '新加坡', '台湾', '韩国', '英国', '德国'];
     const regionLabels = {
         香港: 'Hong Kong',
