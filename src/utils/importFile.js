@@ -13,8 +13,8 @@
  */
 import { t } from '../i18n/index.js';
 
-/** 单个文件大小上限（字节）——后端 JSON body 限制为 2MB，留出余量。 */
-export const MAX_IMPORT_FILE_SIZE = 1.5 * 1024 * 1024;
+/** 单个文件大小上限（字节）——后端 JSON body 限制为 5MB，留出 JSON 转义膨胀余量。 */
+export const MAX_IMPORT_FILE_SIZE = 4 * 1024 * 1024;
 
 /** 允许的扩展名 / MIME 提示（仅用于 文件选择框 过滤，不做强校验）。 */
 export const IMPORT_FILE_ACCEPT = [

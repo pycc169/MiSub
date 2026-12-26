@@ -5,9 +5,13 @@
     import GroupSelector from '../ui/GroupSelector.vue'; // Added
     import { useDataStore } from '../../stores/useDataStore.js';
     import { useSubscriptions } from '../../composables/useSubscriptions.js';
-    import { useBulkImportLogic, needsServerParsing } from '../../composables/useBulkImportLogic.js';
+    import {
+        useBulkImportLogic,
+        needsServerParsing,
+    } from '../../composables/useBulkImportLogic.js';
     import { useManualNodes } from '../../composables/useManualNodes.js';
     import { useI18n } from '../../i18n/index.js';
+    import { useToastStore } from '../../stores/toast.js';
     import { parseSurgeConfig } from '../../utils/protocolConverter.js';
     import { IMPORT_FILE_ACCEPT, readFilesAsText } from '../../utils/importFile.js';
     import { buildAutoGroupName } from '../../utils/auto-group-name.js';
@@ -26,6 +30,7 @@
     const dataStore = useDataStore();
     const { markDirty } = dataStore;
     const { t } = useI18n();
+    const { showToast } = useToastStore();
 
     const { addSubscriptionsFromBulk } = useSubscriptions(markDirty);
     const { addNodesFromBulk } = useManualNodes(markDirty);
@@ -35,6 +40,7 @@
     const fileInputRef = ref(null);
     const fileAccept = IMPORT_FILE_ACCEPT;
     const fileNameHint = ref('');
+    const fileNameIsError = ref(false);
     const isReadingFile = ref(false);
 
     const openFilePicker = () => {
@@ -47,6 +53,7 @@
         if (!files || !files.length || !props.editingNode) return;
 
         isReadingFile.value = true;
+        fileNameIsError.value = false;
         try {
             const { text, fileCount } = await readFilesAsText(files);
             if (!text.trim()) {
@@ -67,7 +74,11 @@
             }
         } catch (error) {
             console.error('读取文件失败:', error);
-            fileNameHint.value = error.message || t('manualNodes.fileImportFailed');
+            const message = error.message || t('manualNodes.fileImportFailed');
+            fileNameIsError.value = true;
+            fileNameHint.value = message;
+            // 超限/读失败时用 toast 明确提示，避免只在小字里被截断看不见
+            showToast(message, 'error');
         } finally {
             isReadingFile.value = false;
         }
@@ -408,7 +419,12 @@
                             </button>
                             <span
                                 v-if="fileNameHint"
-                                class="text-xs text-gray-500 dark:text-gray-400 max-w-[10rem] truncate"
+                                class="text-xs max-w-[14rem] truncate"
+                                :class="
+                                    fileNameIsError
+                                        ? 'text-red-600 dark:text-red-400'
+                                        : 'text-gray-500 dark:text-gray-400'
+                                "
                                 :title="fileNameHint"
                             >
                                 {{ fileNameHint }}
