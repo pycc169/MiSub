@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseNodeList } from '../../functions/modules/utils/node-parser.js';
 import {
     buildNodeConfigFingerprint,
     getNodeSnapshotForOutput,
@@ -200,6 +201,11 @@ describe('D1 节点持久化服务（单行快照）', () => {
         expect(snapshot.nodeCount).toBe(3);
         expect(snapshot.nodes.some((n) => n.startsWith('http://'))).toBe(true);
         expect(snapshot.nodes.some((n) => n.startsWith('https://'))).toBe(true);
+
+        // 预览读快照时会用 parseNodeList 重新解析，https:// 行不能被协议正则漏掉（#559）
+        const reparsed = parseNodeList(snapshot.nodes.join('\n'));
+        expect(reparsed).toHaveLength(3);
+        expect(reparsed.some((node) => node.protocol === 'https')).toBe(true);
     });
 
     it('刷新失败时保留旧快照，不会清空节点', async () => {

@@ -90,6 +90,16 @@ describe('protocol conversion fixtures', () => {
         });
     });
 
+    it('extracts plain HTTPS (TLS HTTP) proxy URI lines from text lists', () => {
+        const nodes = extractValidNodes(
+            'https://alice:secret@proxy.example.com:443#tls-http\nhttp://bob:secret@proxy.example.com:8080#plain'
+        );
+        expect(nodes).toEqual([
+            'https://alice:secret@proxy.example.com:443#tls-http',
+            'http://bob:secret@proxy.example.com:8080#plain',
+        ]);
+    });
+
     it('preserves common proxy fields across Clash proxy -> URL -> Clash proxy round trips', () => {
         const fixtures = [
             {
