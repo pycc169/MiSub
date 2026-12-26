@@ -48,9 +48,10 @@
     };
 
     const onFilePicked = async (event) => {
-        const files = event.target.files;
+        // 先拷成普通数组再清空 input：直接清空会把活的 FileList 也清空，导致后面读不到文件
+        const files = Array.from(event.target.files || []);
         event.target.value = '';
-        if (!files || !files.length || !props.editingNode) return;
+        if (!files.length || !props.editingNode) return;
 
         isReadingFile.value = true;
         fileNameIsError.value = false;
