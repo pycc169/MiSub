@@ -6,6 +6,7 @@ import { generateProfileId } from '../utils/id.js';
 import { getProfileShareIdentifier } from '../utils/profile-link.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { t } from '../i18n/index.js';
+import { isSystemNodesProfile } from '../utils/system-profile.js';
 
 export function useProfiles(markDirty) {
     const { showToast } = useToastStore();
@@ -22,11 +23,17 @@ export function useProfiles(markDirty) {
     const profilesItemsPerPage = 20;
 
     const searchQuery = ref('');
+    const withSystemFirst = (list) => {
+        const system = list.find(isSystemNodesProfile);
+        if (!system) return list;
+        return [system, ...list.filter((p) => p !== system)];
+    };
     const filteredProfiles = computed(() => {
+        const ordered = withSystemFirst(profiles.value);
         const query = searchQuery.value.trim().toLowerCase();
-        if (!query) return profiles.value;
+        if (!query) return ordered;
 
-        return profiles.value.filter((profile) =>
+        return ordered.filter((profile) =>
             [
                 profile.name,
                 profile.description,
@@ -62,6 +69,7 @@ export function useProfiles(markDirty) {
     const handleProfileToggle = (updatedProfile) => {
         const index = profiles.value.findIndex((p) => p.id === updatedProfile.id);
         if (index !== -1) {
+            if (isSystemNodesProfile(profiles.value[index])) return;
             profiles.value[index].enabled = updatedProfile.enabled;
             if (updatedProfile.isPublic !== undefined) {
                 profiles.value[index].isPublic = updatedProfile.isPublic;
@@ -90,6 +98,8 @@ export function useProfiles(markDirty) {
     const handleEditProfile = (profileId) => {
         const profile = profiles.value.find((p) => p.id === profileId || p.customId === profileId);
         if (profile) {
+            // 常驻 Nodes 组完全锁定，不允许编辑
+            if (isSystemNodesProfile(profile)) return;
             isNewProfile.value = false;
             editingProfile.value = JSON.parse(JSON.stringify(profile));
             if (!editingProfile.value.transformConfigMode) {
@@ -113,6 +123,7 @@ export function useProfiles(markDirty) {
             showToast(t('profiles.nameRequired'), 'error');
             return;
         }
+        if (isSystemNodesProfile(profileData)) return;
         if (profileData.customId) {
             profileData.customId = profileData.customId.replace(/[^a-zA-Z0-9-_]/g, '');
             if (
@@ -142,12 +153,15 @@ export function useProfiles(markDirty) {
     };
 
     const handleDeleteProfile = (profileId) => {
+        const target = profiles.value.find((p) => p.id === profileId || p.customId === profileId);
+        if (target && isSystemNodesProfile(target)) return;
         dataStore.removeProfile(profileId);
         markDirty();
     };
 
     const handleDeleteAllProfiles = () => {
-        profiles.value = [];
+        // 清空全部时保留常驻 Nodes 组
+        profiles.value = profiles.value.filter(isSystemNodesProfile);
         markDirty();
         showDeleteProfilesModal.value = false;
     };
@@ -192,24 +206,28 @@ export function useProfiles(markDirty) {
 
     const cleanupSubscriptions = (subId) => {
         profiles.value.forEach((p) => {
+            if (isSystemNodesProfile(p)) return;
             p.subscriptions = p.subscriptions.filter((id) => id !== subId);
         });
     };
 
     const cleanupNodes = (nodeId) => {
         profiles.value.forEach((p) => {
+            if (isSystemNodesProfile(p)) return;
             p.manualNodes = p.manualNodes.filter((id) => id !== nodeId);
         });
     };
 
     const cleanupAllSubscriptions = () => {
         profiles.value.forEach((p) => {
+            if (isSystemNodesProfile(p)) return;
             p.subscriptions = [];
         });
     };
 
     const cleanupAllNodes = () => {
         profiles.value.forEach((p) => {
+            if (isSystemNodesProfile(p)) return;
             p.manualNodes = [];
         });
     };

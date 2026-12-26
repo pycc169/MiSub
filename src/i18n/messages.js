@@ -99,9 +99,11 @@ export const messages = {
             sortingHint:
                 '当前为排序模式，已显示全部订阅组。使用卡片右下角的上下箭头调整顺序，完成后点击"完成排序"。',
             deleteAllConfirmTitle: '确认清空订阅组',
-            deleteAllConfirmBody: '您确定要删除所有**订阅组**吗？此操作不可逆。',
+            deleteAllConfirmBody:
+                '您确定要删除所有**订阅组**吗？（默认 Nodes 组会保留）此操作不可逆。',
             qrCodeTitle: '订阅组二维码',
             badge: '订阅组',
+            defaultBadge: '默认',
             disabled: '已停用',
             public: '已公开',
             counts: '{subscriptions} 个订阅，{nodes} 个节点',
@@ -1986,9 +1988,11 @@ export const messages = {
             sortingHint:
                 'Sorting mode active. All profiles shown. Use arrow buttons at bottom-right of cards to reorder, then click "Done".',
             deleteAllConfirmTitle: 'Confirm Clear',
-            deleteAllConfirmBody: 'Delete all **profiles**? This cannot be undone.',
+            deleteAllConfirmBody:
+                'Delete all **profiles**? (The default Nodes profile will be kept.) This cannot be undone.',
             qrCodeTitle: 'QR Code',
             badge: 'Profile',
+            defaultBadge: 'Default',
             disabled: 'Disabled',
             public: 'Public',
             counts: '{subscriptions} subscriptions, {nodes} nodes',

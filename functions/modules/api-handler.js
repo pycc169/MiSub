@@ -49,6 +49,11 @@ import {
 } from './config.js';
 import { listRuleTemplates } from './rule-template-handler.js';
 import { normalizeProfileAliases, validateProfileAliases } from './profile-alias.js';
+import {
+    ensureSystemNodesProfile,
+    isSystemNodesProfile,
+    SYSTEM_NODES_PROFILE_CUSTOM_ID,
+} from './system-profile.js';
 
 const PROFILE_DOWNLOAD_COUNT_PREFIX = 'misub_profile_download_count_';
 
@@ -185,7 +190,9 @@ async function readCollectionForUpdate(storageAdapter, key) {
         return storageAdapter.readCollectionStrictly(key);
     }
     const getAll =
-        key === KV_KEY_PROFILES ? storageAdapter.getAllProfiles : storageAdapter.getAllSubscriptions;
+        key === KV_KEY_PROFILES
+            ? storageAdapter.getAllProfiles
+            : storageAdapter.getAllSubscriptions;
     const items =
         typeof getAll === 'function'
             ? await getAll.call(storageAdapter)
@@ -300,13 +307,18 @@ export async function handleDataRequest(env, context = null) {
                 return [];
             }),
         ]);
-        const profiles = await attachProfileDownloadCounts(storageAdapter, rawProfiles);
+        // 常驻 Nodes 组：不存在则补建，存在则强制锁定字段并置顶
+        const ensuredProfiles = ensureSystemNodesProfile(rawProfiles);
+        const profiles = await attachProfileDownloadCounts(
+            storageAdapter,
+            ensuredProfiles.profiles
+        );
 
         // 自动迁移旧版 profile ID（去除 'profile_' 前缀）
         // 并为存量订阅组补齐 linkId（= 原 id），保证升级后旧订阅链接不断
         const profileIdsMigrated = migrateProfileIds(profiles);
         const profileLinkIdsMigrated = migrateProfileLinkIds(profiles);
-        if (profileIdsMigrated || profileLinkIdsMigrated) {
+        if (profileIdsMigrated || profileLinkIdsMigrated || ensuredProfiles.changed) {
             const persisted =
                 typeof storageAdapter.putAllProfiles === 'function'
                     ? storageAdapter.putAllProfiles(profiles)
@@ -491,10 +503,33 @@ export async function handleMisubsSave(request, env) {
         }
 
         if (Array.isArray(finalProfiles)) {
-            finalProfiles = finalProfiles.map((p, index) => ({
+            const ensuredProfiles = ensureSystemNodesProfile(finalProfiles);
+            finalProfiles = ensuredProfiles.profiles.map((p, index) => ({
                 ...normalizeProfile(p),
                 sortIndex: index,
             }));
+
+            // 常驻 Nodes 组：强制进入 diff，避免删除/改锁字段被绕过
+            if (diff && ensuredProfiles.changed) {
+                diff.profiles = diff.profiles || { added: [], updated: [], removed: [] };
+                for (const key of ['added', 'updated']) {
+                    if (Array.isArray(diff.profiles[key])) {
+                        diff.profiles[key] = diff.profiles[key].filter(
+                            (p) => !isSystemNodesProfile(p)
+                        );
+                    }
+                }
+                if (Array.isArray(diff.profiles.removed)) {
+                    diff.profiles.removed = diff.profiles.removed.filter(
+                        (id) => id !== SYSTEM_NODES_PROFILE_CUSTOM_ID
+                    );
+                }
+                const systemProfile = finalProfiles.find(isSystemNodesProfile);
+                const existed =
+                    Array.isArray(previousProfiles) && previousProfiles.some(isSystemNodesProfile);
+                const bucket = existed ? 'updated' : 'added';
+                diff.profiles[bucket] = [...(diff.profiles[bucket] || []), systemProfile];
+            }
 
             // [Fix] Sync sortIndex back to diff for correct row-level persistence
             if (diff?.profiles) {
@@ -767,17 +802,17 @@ export async function handleSettingsSave(request, env, context = null) {
             return createJsonResponse(
                 {
                     success: false,
-                    message: parseError.status === 413 ? parseError.message : '请求数据格式错误，请检查数据格式',
+                    message:
+                        parseError.status === 413
+                            ? parseError.message
+                            : '请求数据格式错误，请检查数据格式',
                 },
                 parseError.status || 400
             );
         }
         // 设置必须是普通对象：数组会把下标当成键合并进设置并持久化，null 则直接 500
         if (!isPlainSettingsObject(newSettings)) {
-            return createJsonResponse(
-                { success: false, message: '设置必须是 JSON 对象' },
-                400
-            );
+            return createJsonResponse({ success: false, message: '设置必须是 JSON 对象' }, 400);
         }
         // capabilities 是服务端派生的只读描述，任何客户端都不该把它写进设置。
         delete newSettings.capabilities;
@@ -928,7 +963,10 @@ export async function handleSettingsSave(request, env, context = null) {
             try {
                 await clearAllNodeCaches(storageAdapter);
             } catch (cacheError) {
-                console.warn('[API] Failed to purge node caches:', cacheError?.message || cacheError);
+                console.warn(
+                    '[API] Failed to purge node caches:',
+                    cacheError?.message || cacheError
+                );
             }
             const backfillContext = { ...(context || {}), env };
             const backfillRun = (async () => {
@@ -1075,9 +1113,9 @@ export async function handlePublicProfilesRequest(env) {
             allowAnonymous: settings.guestbook?.allowAnonymous,
         };
 
-        // 过滤出公开且启用的订阅组
-        const publicProfiles = profiles
-            .map(normalizeProfile)
+        // 过滤出公开且启用的订阅组（常驻 Nodes 组为锁定私密，不会出现在这里）
+        const publicProfiles = ensureSystemNodesProfile(profiles)
+            .profiles.map(normalizeProfile)
             .filter((p) => p.isPublic && p.enabled)
             .map((p) => ({
                 id: p.id,
@@ -1098,7 +1136,8 @@ export async function handlePublicProfilesRequest(env) {
             type: customPageSource.type || 'html',
             content: customPageSource.content || '',
             css: customPageSource.css || '',
-            iframeUrl: typeof customPageSource.iframeUrl === 'string' ? customPageSource.iframeUrl : '',
+            iframeUrl:
+                typeof customPageSource.iframeUrl === 'string' ? customPageSource.iframeUrl : '',
             iframeHeight: customPageSource.iframeHeight || '100vh',
             iframeFullWidth: customPageSource.iframeFullWidth !== false,
             iframeAllowFullscreen: customPageSource.iframeAllowFullscreen !== false,

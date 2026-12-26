@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from '../constants/default-settings.js';
 import { TIMING } from '../constants/timing.js';
 import { api } from '../lib/http.js';
 import { t } from '../i18n/index.js';
+import { ensureSystemNodesProfile, isSystemNodesProfile } from '../utils/system-profile.js';
 
 const isDev = import.meta.env.DEV;
 
@@ -54,7 +55,8 @@ export const useDataStore = defineStore('data', () => {
         try {
             const cleanSubs = (data.misubs || []).map((sub) => ({ ...sub, isUpdating: false }));
             subscriptions.value = cleanSubs;
-            profiles.value = data.profiles || [];
+            // 常驻 Nodes 组：兜底补建、强制锁定字段并置顶
+            profiles.value = ensureSystemNodesProfile(data.profiles || []);
             ruleTemplates.value = data.ruleTemplates || [];
             // capabilities 由服务端计算（是否绑定 D1、当前主存储），
             // 只读，随 config 一起下发，供设置页判断持久化开关是否可用。
@@ -325,7 +327,12 @@ export const useDataStore = defineStore('data', () => {
     }
 
     function addProfile(profile) {
-        profiles.value.unshift(profile);
+        const systemIndex = profiles.value.findIndex(isSystemNodesProfile);
+        if (systemIndex !== -1) {
+            profiles.value.splice(systemIndex + 1, 0, profile);
+        } else {
+            profiles.value.unshift(profile);
+        }
     }
 
     function overwriteProfiles(items) {
@@ -335,6 +342,7 @@ export const useDataStore = defineStore('data', () => {
     function removeProfile(id) {
         const index = profiles.value.findIndex((p) => p.id === id || p.customId === id);
         if (index !== -1) {
+            if (isSystemNodesProfile(profiles.value[index])) return;
             const removed = profiles.value.splice(index, 1)[0];
             removeProfileFromProfiles([removed.id, removed.customId].filter(Boolean));
         }

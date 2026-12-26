@@ -18,6 +18,7 @@ import { runOperatorChain } from '../utils/operator-runner.js';
 import { createTimeoutFetch } from '../modules/utils.js';
 import { assertPublicNetworkUrl } from '../modules/security-utils.js';
 import { getClientMeta } from '../utils/request-client-meta.js';
+import { isManualNodeRecord } from '../modules/system-profile.js';
 import { isSuspiciousNodeCountDrop } from './node-cache-service.js';
 import {
     ensureSnapshotForOutput,
@@ -684,7 +685,7 @@ export async function generateCombinedNodeList(
     const manualSubSourceGroups = misubs.filter((sub) => {
         if (sub?.isFromSubProfile) return true;
         const url = typeof sub?.url === 'string' ? sub.url.trim() : '';
-        return Boolean(url) && !/^https?:\/\//i.test(url);
+        return Boolean(url) && isManualNodeRecord(sub);
     });
 
     let manualProcessedLines = [];
@@ -728,7 +729,7 @@ export async function generateCombinedNodeList(
             sub &&
             sub.url &&
             /^https?:\/\//i.test(sub.url) &&
-            !/^https?:\/\/[^/?#]+:\d+\/?#/i.test(sub.url)
+            !isManualNodeRecord(sub)
     );
     const limiter = createConcurrencyLimiter(FETCH_CONFIG.CONCURRENCY);
     let upstreamSuccessCount = 0; // 追踪真正从远程拉取成功的订阅数（不含 per-sub 缓存回退）
@@ -762,7 +763,9 @@ export async function generateCombinedNodeList(
             const needsRefresh = !snapshot || snapshot.fingerprintMatches === false;
             if (needsRefresh && budget > 0) {
                 context.lazyInitBudget = budget - 1;
-                snapshot = await ensureSnapshotForOutput(context.env, sub, { reason: 'subscription' });
+                snapshot = await ensureSnapshotForOutput(context.env, sub, {
+                    reason: 'subscription',
+                });
             }
             if (!snapshot) {
                 recordEmptyRuntimeInfo();
@@ -1213,8 +1216,6 @@ function applyManualNodeName(nodeUrl, customName) {
 export function applyFilterRules(validNodes, sub) {
     return applyFilterRulesShared(validNodes, sub);
 }
-
-
 
 /**
  * 桥接模式：将旧版 NodeTransform 配置转换为新的 Operator 列表

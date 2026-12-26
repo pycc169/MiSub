@@ -2,8 +2,14 @@
     import { computed } from 'vue';
     import { useI18n } from '../../i18n/index.js';
     import Switch from '../ui/Switch.vue';
+    import { getActivePinia } from 'pinia';
+    import { useDataStore } from '../../stores/useDataStore.js';
+    import { getEnabledManualNodes, isSystemNodesProfile } from '../../utils/system-profile.js';
 
     const { t } = useI18n();
+    // 组件单测可能没有挂 Pinia，拿不到 store 时系统组计数降级为 0
+    const activePinia = getActivePinia();
+    const dataStore = activePinia ? useDataStore(activePinia) : null;
 
     const props = defineProps({
         profile: {
@@ -32,15 +38,20 @@
         'qrcode',
     ]);
 
+    const isSystem = computed(() => isSystemNodesProfile(props.profile));
     const subscriptionCount = computed(() =>
         Array.isArray(props.profile?.subscriptions) ? props.profile.subscriptions.length : 0
     );
     const subProfileCount = computed(() =>
         Array.isArray(props.profile?.subProfiles) ? props.profile.subProfiles.length : 0
     );
-    const manualNodeCount = computed(() =>
-        Array.isArray(props.profile?.manualNodes) ? props.profile.manualNodes.length : 0
-    );
+    // 常驻 Nodes 组：实时显示当前全部启用手动节点数
+    const manualNodeCount = computed(() => {
+        if (isSystem.value) {
+            return dataStore ? getEnabledManualNodes(dataStore.subscriptions).length : 0;
+        }
+        return Array.isArray(props.profile?.manualNodes) ? props.profile.manualNodes.length : 0;
+    });
     const isEnabled = computed(() => props.profile?.enabled !== false);
     const isPublic = computed(() => props.profile?.isPublic === true);
 </script>
@@ -55,6 +66,12 @@
         >
             <div class="min-w-0 flex-1 space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
+                    <span
+                        v-if="isSystem"
+                        class="rounded-full bg-primary-100 px-2.5 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
+                    >
+                        {{ t('profiles.defaultBadge') }}
+                    </span>
                     <span
                         class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300"
                     >
@@ -156,6 +173,7 @@
                     </svg>
                 </button>
                 <button
+                    v-if="!isSystem"
                     @click.stop="emit('edit')"
                     class="p-2.5 rounded-full hover:bg-primary-50 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 hover:text-primary-500 transition-colors min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 flex items-center justify-center"
                     :title="t('actions.edit')"
@@ -177,6 +195,7 @@
                     </svg>
                 </button>
                 <button
+                    v-if="!isSystem"
                     @click.stop="emit('delete')"
                     class="p-2.5 rounded-full hover:bg-red-50 dark:hover:bg-red-500/20 text-gray-500 dark:text-gray-400 hover:text-red-500 transition-colors min-w-[44px] min-h-[44px] lg:min-w-0 lg:min-h-0 flex items-center justify-center"
                     :title="t('actions.delete')"
@@ -207,6 +226,7 @@
                 <span>{{ t('profiles.enabledStatus') }}</span>
                 <Switch
                     :model-value="isEnabled"
+                    :disabled="isSystem"
                     @update:model-value="(val) => $emit('change', { ...profile, enabled: val })"
                     :label="t('profiles.enable')"
                 />
@@ -215,6 +235,7 @@
                 <span>{{ t('profiles.publicAccess') }}</span>
                 <Switch
                     :model-value="isPublic"
+                    :disabled="isSystem"
                     @update:model-value="(val) => $emit('change', { ...profile, isPublic: val })"
                     :label="t('profiles.publicSwitch')"
                 />
@@ -277,7 +298,7 @@
                 </button>
             </div>
             <div class="flex items-center gap-1 transition-opacity duration-200">
-                <template v-if="isSorting">
+                <template v-if="isSorting && !isSystem">
                     <button
                         @click="emit('move-up')"
                         class="p-1 rounded-full hover:bg-gray-500/10 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 touch-target"

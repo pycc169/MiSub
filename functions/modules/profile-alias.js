@@ -128,14 +128,16 @@ export function validateProfileAliases(profiles, { mytoken, profileToken, previo
                     id: String(profile?.id || ''),
                 };
             }
-            // 冲突检测对存量值同样生效：两个组共用一个链接本身就是不可解析的
-            if (owners.has(alias)) {
+            // 冲突检测对存量值同样生效：两个组共用一个链接本身就是不可解析的。
+            // 同一组 customId 与 linkId 相同（常驻 Nodes 组固定为 nodes）不算冲突。
+            const profileId = String(profile?.id || '');
+            if (owners.has(alias) && owners.get(alias) !== profileId) {
                 return {
                     ok: false,
                     code: 'profile_alias_conflict',
                     field,
                     alias,
-                    id: String(profile?.id || ''),
+                    id: profileId,
                 };
             }
             owners.set(alias, String(profile?.id || ''));

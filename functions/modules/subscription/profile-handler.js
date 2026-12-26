@@ -17,6 +17,13 @@ import {
     maybeRefreshDueNodes,
 } from '../../services/node-persistence-service.js';
 import { applyManualNodeName } from '../utils/node-cleaner.js';
+import {
+    createSystemNodesProfile,
+    isManualNodeRecord,
+    isSystemNodesProfile,
+    normalizeSystemNodesProfile,
+    SYSTEM_NODES_PROFILE_CUSTOM_ID,
+} from '../system-profile.js';
 
 function ensureArray(data) {
     if (!data) return [];
@@ -138,13 +145,25 @@ export async function handleProfileMode(
         await StorageFactory.getStorageType(env)
     );
 
-    const profile =
+    let profile =
         typeof storageAdapter.getProfileById === 'function'
             ? await storageAdapter.getProfileById(profileId)
             : ((await storageAdapter.get(KV_KEY_PROFILES)) || []).find(
                   (p) => p.id === profileId || p.customId === profileId || p.linkId === profileId
               );
     const settings = (await storageAdapter.get(KV_KEY_SETTINGS)) || DEFAULT_SETTINGS;
+
+    const isSystemNodes =
+        isSystemNodesProfile(profile) ||
+        String(profileId || '')
+            .trim()
+            .toLowerCase() === SYSTEM_NODES_PROFILE_CUSTOM_ID;
+    if (!profile && isSystemNodes) {
+        profile = createSystemNodesProfile();
+    }
+    if (profile && isSystemNodesProfile(profile)) {
+        profile = normalizeSystemNodesProfile(profile);
+    }
 
     if (!profile || !profile.enabled) {
         return createJsonResponse({ error: '订阅组不存在或已禁用' }, 404);
@@ -156,10 +175,13 @@ export async function handleProfileMode(
             : []),
         ...(Array.isArray(profile.manualNodes) ? profile.manualNodes : []),
     ].filter(Boolean);
-    const relatedSubs =
-        typeof storageAdapter.getSubscriptionsByIds === 'function'
-            ? await storageAdapter.getSubscriptionsByIds(Array.from(new Set(relatedIds)))
-            : (await storageAdapter.get(KV_KEY_SUBS)) || [];
+    const relatedSubs = isSystemNodes
+        ? typeof storageAdapter.getAllSubscriptions === 'function'
+            ? await storageAdapter.getAllSubscriptions()
+            : (await storageAdapter.get(KV_KEY_SUBS)) || []
+        : typeof storageAdapter.getSubscriptionsByIds === 'function'
+          ? await storageAdapter.getSubscriptionsByIds(Array.from(new Set(relatedIds)))
+          : (await storageAdapter.get(KV_KEY_SUBS)) || [];
     const misubMap = new Map(relatedSubs.map((item) => [item.id, item]));
 
     const targetMisubs = [];
@@ -174,12 +196,19 @@ export async function handleProfileMode(
     });
 
     const targetManualNodes = [];
-    const profileNodeIds = profile.manualNodes || [];
-    if (Array.isArray(profileNodeIds)) {
-        profileNodeIds.forEach((id) => {
-            const node = misubMap.get(id);
-            if (node && node.enabled) targetManualNodes.push(node);
+    if (isSystemNodes) {
+        // 常驻组实时取全部启用中的手动节点，不依赖组内保存的 ID 列表
+        relatedSubs.forEach((node) => {
+            if (node && node.enabled && isManualNodeRecord(node)) targetManualNodes.push(node);
         });
+    } else {
+        const profileNodeIds = profile.manualNodes || [];
+        if (Array.isArray(profileNodeIds)) {
+            profileNodeIds.forEach((id) => {
+                const node = misubMap.get(id);
+                if (node && node.enabled) targetManualNodes.push(node);
+            });
+        }
     }
 
     const httpProxyPattern = /^https?:\/\/[^/?#]+:\d+(?:[/?#]|$)/i;

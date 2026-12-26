@@ -9,11 +9,18 @@ import {
     isRemoteSubscription,
     toExternalProfile,
 } from './external-api-mappers.js';
+import {
+    isManualNodeRecord,
+    isSystemNodesProfile,
+    normalizeSystemNodesProfile,
+} from './system-profile.js';
 
 export async function handleExternalPreviewRequest(_request, env, profileId) {
     const storageAdapter = await getExternalStorageAdapter(env);
-    const profile = await storageAdapter.getProfileById(profileId);
+    let profile = await storageAdapter.getProfileById(profileId);
     if (!profile) return createExternalError('profile_not_found', 'Profile not found', 404);
+    const isSystem = isSystemNodesProfile(profile);
+    if (isSystem) profile = normalizeSystemNodesProfile(profile);
 
     const allSubscriptions = await storageAdapter.getAllSubscriptions();
     const byId = new Map(allSubscriptions.map((item) => [item.id, item]));
@@ -30,17 +37,17 @@ export async function handleExternalPreviewRequest(_request, env, profileId) {
             url: item.url || '',
         }));
 
-    const manualSources = manualNodeIds
-        .map((id) => byId.get(id))
-        .filter((item) => item && isManualNode(item))
-        .map((item) => ({
-            id: item.id,
-            type: 'manual_node',
-            name: item.name || '',
-            protocol: detectNodeProtocol(item.url),
-            nodeCount: 1,
-            url: item.url || '',
-        }));
+    const manualNodeRecords = isSystem
+        ? allSubscriptions.filter((item) => item && item.enabled && isManualNodeRecord(item))
+        : manualNodeIds.map((id) => byId.get(id)).filter((item) => item && isManualNode(item));
+    const manualSources = manualNodeRecords.map((item) => ({
+        id: item.id,
+        type: 'manual_node',
+        name: item.name || '',
+        protocol: detectNodeProtocol(item.url),
+        nodeCount: 1,
+        url: item.url || '',
+    }));
 
     const byProtocol = {};
     manualSources.forEach((item) => {

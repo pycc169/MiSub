@@ -14,6 +14,13 @@ import { isManualNode, isRemoteSubscription, toExternalProfile } from './externa
 import { inspectRemoteSubscription } from './external-subscriptions-handler.js';
 import { filterAutoUpdateSubscriptions, isAutoUpdatePaused } from '../utils/auto-update.js';
 import { validateProfileCandidate } from './profile-alias.js';
+import {
+    createSystemNodesProfile,
+    ensureSystemNodesProfile,
+    isSystemNodesProfile,
+    normalizeSystemNodesProfile,
+    SYSTEM_NODES_PROFILE_CUSTOM_ID,
+} from './system-profile.js';
 
 function nowIso() {
     return new Date().toISOString();
@@ -28,11 +35,45 @@ function generateId() {
 }
 
 async function loadProfiles(storageAdapter) {
-    return sortBySortIndex(await storageAdapter.getAllProfiles());
+    const profiles = ensureSystemNodesProfile(await storageAdapter.getAllProfiles()).profiles;
+    return sortBySortIndex(profiles);
 }
 
 async function getProfileById(storageAdapter, id) {
-    return await storageAdapter.getProfileById(id);
+    const profile = await storageAdapter.getProfileById(id);
+    if (
+        !profile &&
+        String(id || '')
+            .trim()
+            .toLowerCase() === SYSTEM_NODES_PROFILE_CUSTOM_ID
+    ) {
+        return createSystemNodesProfile();
+    }
+    if (profile && isSystemNodesProfile(profile)) return normalizeSystemNodesProfile(profile);
+    return profile;
+}
+
+function rejectLockedSystemProfile(profile) {
+    if (!isSystemNodesProfile(profile)) return null;
+    return createExternalError(
+        'profile_locked',
+        'The default Nodes profile is locked and cannot be modified or deleted',
+        403
+    );
+}
+
+function rejectReservedSystemAlias(customId) {
+    if (
+        String(customId || '')
+            .trim()
+            .toLowerCase() !== SYSTEM_NODES_PROFILE_CUSTOM_ID
+    )
+        return null;
+    return createExternalError(
+        'profile_alias_reserved',
+        `Subscription ID "${SYSTEM_NODES_PROFILE_CUSTOM_ID}" is reserved by the default Nodes profile`,
+        400
+    );
 }
 
 async function validateProfileReferences(
@@ -156,6 +197,8 @@ export async function handleExternalProfilesRequest(
         const enabledFilter = parseBooleanParam(url.searchParams.get('enabled'));
         const keyword = (url.searchParams.get('keyword') || '').trim().toLowerCase();
         const filtered = profiles.filter((profile) => {
+            // 常驻 Nodes 组锁定且不属于外部可管理范围，列表不暴露
+            if (isSystemNodesProfile(profile)) return false;
             if (enabledFilter !== undefined && (profile.enabled !== false) !== enabledFilter)
                 return false;
             if (keyword) {
@@ -191,6 +234,8 @@ export async function handleExternalProfilesRequest(
         const payload = await readExternalJson(request);
         if (!String(payload?.name || '').trim())
             return createExternalError('profile_name_required', 'Profile name is required', 400);
+        const reservedAliasError = rejectReservedSystemAlias(payload?.customId);
+        if (reservedAliasError) return reservedAliasError;
         const subscriptionIds =
             payload.subscriptionIds !== undefined ? dedupe(payload.subscriptionIds) : [];
         const manualNodeIds =
@@ -240,7 +285,11 @@ export async function handleExternalProfilesRequest(
     if (request.method === 'PATCH' && id && !relation) {
         const current = await getProfileById(storageAdapter, id);
         if (!current) return createExternalError('profile_not_found', 'Profile not found', 404);
+        const lockedError = rejectLockedSystemProfile(current);
+        if (lockedError) return lockedError;
         const payload = await readExternalJson(request);
+        const reservedAliasError = rejectReservedSystemAlias(payload?.customId);
+        if (reservedAliasError) return reservedAliasError;
         const subscriptionIds =
             payload.subscriptionIds !== undefined ? dedupe(payload.subscriptionIds) : undefined;
         const manualNodeIds =
@@ -289,6 +338,8 @@ export async function handleExternalProfilesRequest(
     if (request.method === 'DELETE' && id && !relation) {
         const current = await getProfileById(storageAdapter, id);
         if (!current) return createExternalError('profile_not_found', 'Profile not found', 404);
+        const lockedError = rejectLockedSystemProfile(current);
+        if (lockedError) return lockedError;
         await storageAdapter.deleteProfileById(id);
         return createExternalSuccess({ deleted: true, id });
     }
@@ -300,6 +351,8 @@ export async function handleExternalProfilesRequest(
     ) {
         const current = await getProfileById(storageAdapter, id);
         if (!current) return createExternalError('profile_not_found', 'Profile not found', 404);
+        const lockedError = rejectLockedSystemProfile(current);
+        if (lockedError) return lockedError;
         const payload = await readExternalJson(request);
         const field = relation === 'subscriptions' ? 'subscriptions' : 'manualNodes';
         const bodyField = relation === 'subscriptions' ? 'subscriptionIds' : 'manualNodeIds';

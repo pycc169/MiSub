@@ -63,6 +63,13 @@ import {
 import { handleProfileMode } from './profile-handler.js';
 import { getBuiltinTemplate } from './builtin-template-registry.js';
 import { assertPublicNetworkUrl } from '../security-utils.js';
+import {
+    createSystemNodesProfile,
+    isManualNodeRecord,
+    isSystemNodesProfile,
+    normalizeSystemNodesProfile,
+    SYSTEM_NODES_PROFILE_CUSTOM_ID,
+} from '../system-profile.js';
 
 function maskSensitiveLogValue(value) {
     const text = String(value ?? '');
@@ -736,6 +743,18 @@ export async function handleMisubRequest(context) {
         }
         // [Fix #538] 公开入口：customId > linkId；主键 id 不再参与路由
         currentProfile = resolvePublicProfile(allProfiles, profileIdentifier);
+        // 常驻 Nodes 组：旧数据还没落库时也能直接访问，并且始终锁定字段
+        if (
+            !currentProfile &&
+            String(profileIdentifier || '')
+                .trim()
+                .toLowerCase() === SYSTEM_NODES_PROFILE_CUSTOM_ID
+        ) {
+            currentProfile = createSystemNodesProfile();
+        }
+        if (currentProfile && isSystemNodesProfile(currentProfile)) {
+            currentProfile = normalizeSystemNodesProfile(currentProfile);
+        }
         initEngineFlags(currentProfile);
         const profile = currentProfile;
         if (profile && profile.enabled) {
@@ -800,19 +819,23 @@ export async function handleMisubRequest(context) {
                 }
 
                 // 2. Add manual nodes in order defined by profile
-                const profileNodeIds = profile.manualNodes || [];
-                if (Array.isArray(profileNodeIds)) {
-                    profileNodeIds.forEach((id) => {
-                        const node = misubMap.get(id);
-                        if (
-                            node &&
-                            node.enabled &&
-                            typeof node.url === 'string' &&
-                            !node.url.startsWith('http')
-                        ) {
+                if (isSystemNodesProfile(profile)) {
+                    // 常驻 Nodes 组：实时输出全部启用中的手动节点（含 http/https 代理节点）
+                    allMisubs.forEach((node) => {
+                        if (node && node.enabled && isManualNodeRecord(node)) {
                             targetMisubs.push(node);
                         }
                     });
+                } else {
+                    const profileNodeIds = profile.manualNodes || [];
+                    if (Array.isArray(profileNodeIds)) {
+                        profileNodeIds.forEach((id) => {
+                            const node = misubMap.get(id);
+                            if (node && node.enabled && isManualNodeRecord(node)) {
+                                targetMisubs.push(node);
+                            }
+                        });
+                    }
                 }
 
                 // 3. Add sub-profiles in order defined by profile (嵌套组合订阅)
@@ -1135,7 +1158,10 @@ export async function handleMisubRequest(context) {
             }
         );
         const sourceNames = targetMisubs
-            .filter((s) => typeof s?.url === 'string' && s.url.startsWith('http'))
+            .filter(
+                (s) =>
+                    typeof s?.url === 'string' && s.url.startsWith('http') && !isManualNodeRecord(s)
+            )
             .map((s) => s.name || s.url);
         // 仅在至少一个订阅源真正从远程拉取成功时才刷新缓存时间
         // 如果没有 HTTP 订阅源（纯手动节点/过期订阅组），则始终写入缓存
@@ -1177,17 +1203,19 @@ export async function handleMisubRequest(context) {
 
     const expectedRemoteNodeCount =
         targetMisubs.reduce((total, sub) => {
-            if (!sub?.enabled || typeof sub?.url !== 'string' || !sub.url.startsWith('http'))
+            if (
+                !sub?.enabled ||
+                typeof sub?.url !== 'string' ||
+                !sub.url.startsWith('http') ||
+                isManualNodeRecord(sub)
+            )
                 return total;
             const knownCount = Math.max(
                 Number(sub.lastGoodNodeCount) || 0,
                 Number(sub.nodeCount) || 0
             );
             return total + (Number.isFinite(knownCount) && knownCount > 0 ? knownCount : 0);
-        }, 0) +
-        targetMisubs.filter(
-            (sub) => sub?.enabled && typeof sub?.url === 'string' && !sub.url.startsWith('http')
-        ).length;
+        }, 0) + targetMisubs.filter((sub) => sub?.enabled && isManualNodeRecord(sub)).length;
 
     // D1 节点持久化模式：输出必须反映快照的最新状态，聚合缓存会额外引入最多 12 小时的陈旧窗口，
     // 因此直接重建（重建只读 D1 快照，不请求机场）。
