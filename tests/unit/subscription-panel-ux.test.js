@@ -167,12 +167,16 @@ describe('SubscriptionPanel UX', () => {
             Array.from(document.body.querySelectorAll('[role="dialog"] button')).map(
                 (el) => new DOMWrapper(el)
             );
-        await dialogButtons().find((button) => button.text() === '取消').trigger('click');
+        await dialogButtons()
+            .find((button) => button.text() === '取消')
+            .trigger('click');
         expect(wrapper.emitted('assign-airport-group')).toBeUndefined();
 
         await wrapper.get('button[title="指定机场分组"]').trigger('click');
         await new DOMWrapper(document.body.querySelector('[role="dialog"] select')).setValue('g1');
-        await dialogButtons().find((button) => button.text() === '保存机场归属').trigger('click');
+        await dialogButtons()
+            .find((button) => button.text() === '保存机场归属')
+            .trigger('click');
         expect(wrapper.emitted('assign-airport-group')).toEqual([
             [['s1', 's2'], { groupId: 'g1', name: 'Existing' }],
         ]);
@@ -197,5 +201,53 @@ describe('SubscriptionPanel UX', () => {
         expect(ids).toEqual(['s1', 's2']);
         expect(identity).toMatchObject({ name: 'New Airport' });
         expect(identity.groupId).toBeTruthy();
+    });
+
+    it('lets the user pick individual subscriptions before assigning a group', async () => {
+        const subscriptions = [
+            {
+                id: 's1',
+                name: 'Alpha',
+                url: 'https://alpha.test/a',
+                airportIdentity: { groupId: 'g1', name: 'Existing' },
+            },
+            { id: 's2', name: 'Beta', url: 'https://beta.test/b' },
+            { id: 's3', name: 'Gamma', url: 'https://gamma.test/c' },
+        ];
+        const wrapper = mountPanel({ subscriptions, paginatedSubscriptions: subscriptions });
+        await wrapper.get('button[title="指定机场分组"]').trigger('click');
+
+        const dialog = () => document.body.querySelector('[role="dialog"]');
+        const checkboxes = () =>
+            Array.from(dialog().querySelectorAll('input[type="checkbox"]')).map(
+                (el) => new DOMWrapper(el)
+            );
+        const saveButton = () =>
+            Array.from(dialog().querySelectorAll('button'))
+                .map((el) => new DOMWrapper(el))
+                .find((button) => button.text() === '保存机场归属');
+
+        // 默认全选，可单独取消勾选
+        expect(checkboxes().every((checkbox) => checkbox.element.checked)).toBe(true);
+        await checkboxes()[1].setValue(false);
+        expect(dialog().textContent).toContain('已选 2 / 3 项');
+
+        // 部分选中时按钮为「全选」，点一次全选，再点一次清空
+        const toggleAll = () =>
+            new DOMWrapper(dialog().querySelector('[data-testid="airport-group-toggle-all"]'));
+        await toggleAll().trigger('click');
+        expect(checkboxes().every((checkbox) => checkbox.element.checked)).toBe(true);
+        await toggleAll().trigger('click');
+        expect(checkboxes().every((checkbox) => !checkbox.element.checked)).toBe(true);
+        expect(saveButton().attributes('disabled')).toBeDefined();
+
+        // 重新勾选 s1 和 s3 并归入已有机场分组
+        await checkboxes()[0].setValue(true);
+        await checkboxes()[2].setValue(true);
+        await new DOMWrapper(dialog().querySelector('select')).setValue('g1');
+        await saveButton().trigger('click');
+        expect(wrapper.emitted('assign-airport-group')).toEqual([
+            [['s1', 's3'], { groupId: 'g1', name: 'Existing' }],
+        ]);
     });
 });

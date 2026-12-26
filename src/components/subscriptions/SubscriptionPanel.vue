@@ -129,10 +129,21 @@
     const openAirportIdentityEditor = (ids = props.subscriptions.map((item) => item.id)) => {
         groupNameInput.value = '';
         selectedAirportGroup.value = '';
-        editingSubscriptionIds.value = [...ids];
+        // 只保留当前仍存在的订阅，去重后作为默认勾选项
+        const allowed = new Set(props.subscriptions.map((item) => item.id));
+        const preset = (Array.isArray(ids) ? ids : []).filter((id) => allowed.has(id));
+        editingSubscriptionIds.value = [...new Set(preset)];
         showAirportIdentityEditor.value = true;
     };
+    const toggleAllAirportSubscriptions = () => {
+        if (editingSubscriptionIds.value.length === props.subscriptions.length) {
+            editingSubscriptionIds.value = [];
+        } else {
+            editingSubscriptionIds.value = props.subscriptions.map((item) => item.id);
+        }
+    };
     const saveAirportIdentity = () => {
+        if (editingSubscriptionIds.value.length === 0) return;
         const name = groupNameInput.value.trim();
         const existing = props.subscriptions
             .map((item) => item.airportIdentity)
@@ -822,7 +833,10 @@
             :show="showAirportIdentityEditor"
             size="md"
             :confirm-text="t('subscriptions.saveAirportIdentity')"
-            :confirm-disabled="!selectedAirportGroup && !groupNameInput.trim()"
+            :confirm-disabled="
+                editingSubscriptionIds.length === 0 ||
+                (!selectedAirportGroup && !groupNameInput.trim())
+            "
             @update:show="showAirportIdentityEditor = $event"
             @confirm="saveAirportIdentity"
         >
@@ -833,28 +847,90 @@
             </template>
             <template #body>
                 <div class="space-y-4">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
-                        {{ t('subscriptions.chooseAirportGroup') }}
-                    </p>
-                    <select
-                        v-model="selectedAirportGroup"
-                        class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 dark:border-white/15 dark:bg-gray-800 dark:text-white"
-                    >
-                        <option value="">{{ t('subscriptions.newAirportGroupName') }}</option>
-                        <option
-                            v-for="airport in availableAirportGroups"
-                            :key="airport.groupId"
-                            :value="airport.groupId"
+                    <div>
+                        <div class="mb-1.5 flex items-center justify-between gap-2">
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-200">
+                                {{ t('subscriptions.selectSubscriptions') }}
+                            </label>
+                            <div
+                                class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"
+                            >
+                                <span data-testid="airport-group-selected-count">
+                                    {{
+                                        t('subscriptions.selectedCount', {
+                                            count: editingSubscriptionIds.length,
+                                            total: subscriptions.length,
+                                        })
+                                    }}
+                                </span>
+                                <button
+                                    type="button"
+                                    data-testid="airport-group-toggle-all"
+                                    class="rounded-md border border-gray-300/60 px-2 py-0.5 font-medium text-gray-600 hover:bg-gray-500/10 dark:border-white/15 dark:text-gray-300"
+                                    @click="toggleAllAirportSubscriptions"
+                                >
+                                    {{
+                                        editingSubscriptionIds.length === subscriptions.length
+                                            ? t('actions.deselectAll')
+                                            : t('actions.selectAll')
+                                    }}
+                                </button>
+                            </div>
+                        </div>
+                        <div
+                            class="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-1.5 dark:border-white/10"
                         >
-                            {{ airport.name }}
-                        </option>
-                    </select>
-                    <input
-                        v-if="!selectedAirportGroup"
-                        v-model="groupNameInput"
-                        class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 dark:border-white/15 dark:bg-gray-800 dark:text-white"
-                        :placeholder="t('subscriptions.newAirportGroupName')"
-                    />
+                            <label
+                                v-for="sub in subscriptions"
+                                :key="sub.id"
+                                class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-gray-500/5 dark:hover:bg-white/5"
+                            >
+                                <input
+                                    v-model="editingSubscriptionIds"
+                                    type="checkbox"
+                                    :value="sub.id"
+                                    data-testid="airport-group-subscription-checkbox"
+                                    class="h-4 w-4 shrink-0 accent-primary-600"
+                                />
+                                <span
+                                    class="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-100"
+                                    :title="sub.name || t('subscriptions.unnamed')"
+                                >
+                                    {{ sub.name || t('subscriptions.unnamed') }}
+                                </span>
+                                <span
+                                    v-if="inferAirportRootDomain(sub.url)"
+                                    class="shrink-0 text-xs text-gray-400 dark:text-gray-500"
+                                >
+                                    {{ inferAirportRootDomain(sub.url) }}
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        <p class="mb-1.5 text-sm font-medium text-gray-700 dark:text-gray-200">
+                            {{ t('subscriptions.chooseAirportGroup') }}
+                        </p>
+                        <select
+                            v-model="selectedAirportGroup"
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 dark:border-white/15 dark:bg-gray-800 dark:text-white"
+                        >
+                            <option value="">{{ t('subscriptions.newAirportGroupName') }}</option>
+                            <option
+                                v-for="airport in availableAirportGroups"
+                                :key="airport.groupId"
+                                :value="airport.groupId"
+                            >
+                                {{ airport.name }}
+                            </option>
+                        </select>
+                        <input
+                            v-if="!selectedAirportGroup"
+                            v-model="groupNameInput"
+                            class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-primary-500 dark:border-white/15 dark:bg-gray-800 dark:text-white"
+                            :placeholder="t('subscriptions.newAirportGroupName')"
+                        />
+                    </div>
                 </div>
             </template>
         </Modal>
