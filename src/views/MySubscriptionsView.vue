@@ -11,7 +11,6 @@
     import { useI18n } from '../i18n/index.js';
     import { resolveProfileFocus } from '../utils/dashboard-deeplink.js';
     import { getProfileShareIdentifier } from '../utils/profile-link.js';
-    import { isSystemNodesProfile } from '../utils/system-profile.js';
 
     const { t } = useI18n();
     const route = useRoute();
@@ -43,6 +42,8 @@
         showProfileModal,
         showDeleteProfilesModal,
         handleProfileToggle,
+        togglePinProfile,
+        reorderProfile,
         handleAddProfile,
         handleEditProfile,
         handleSaveProfile,
@@ -63,21 +64,7 @@
     const { manualNodes } = useManualNodes(markDirty);
 
     const handleProfileReorder = (profileId, direction) => {
-        const fromIndex = profiles.value.findIndex(
-            (profile) => profile.id === profileId || profile.customId === profileId
-        );
-        if (fromIndex === -1) return;
-        // 常驻 Nodes 组固定第一位，不可移动，其他组也不能挤到它前面
-        if (isSystemNodesProfile(profiles.value[fromIndex])) return;
-        const systemIndex = profiles.value.findIndex(isSystemNodesProfile);
-        const minIndex = systemIndex !== -1 ? systemIndex + 1 : 0;
-
-        const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
-        if (toIndex < minIndex || toIndex >= profiles.value.length) return;
-
-        const [item] = profiles.value.splice(fromIndex, 1);
-        profiles.value.splice(toIndex, 0, item);
-        markDirty();
+        reorderProfile(profileId, direction);
     };
 
     const toggleProfileSorting = () => {
@@ -181,6 +168,7 @@
                 @openCopy="handleOpenCopy"
                 @preview="handlePreviewProfile"
                 @reorder="handleProfileReorder"
+                @toggle-pin="togglePinProfile"
                 @toggle-sort="toggleProfileSorting"
                 @change-page="changeProfilesPage"
                 @viewLogs="handleViewLogs"

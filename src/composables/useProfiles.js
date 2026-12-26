@@ -9,6 +9,7 @@ import { t } from '../i18n/index.js';
 import { isSystemNodesProfile } from '../utils/system-profile.js';
 import { readColumnsPreference, readPageSizePreference } from '../utils/card-layout.js';
 import { writeRawPreference } from '../utils/local-preference.js';
+import { isPinnedItem } from '../utils/pinned-order.js';
 
 export function useProfiles(markDirty) {
     const { showToast } = useToastStore();
@@ -36,8 +37,10 @@ export function useProfiles(markDirty) {
     const searchQuery = ref('');
     const withSystemFirst = (list) => {
         const system = list.find(isSystemNodesProfile);
-        if (!system) return list;
-        return [system, ...list.filter((p) => p !== system)];
+        const rest = list.filter((p) => p !== system);
+        // 置顶组紧跟在常驻 Nodes 组之后，其余保持原顺序
+        const orderedRest = [...rest.filter(isPinnedItem), ...rest.filter((p) => !isPinnedItem(p))];
+        return system ? [system, ...orderedRest] : orderedRest;
     };
     const filteredProfiles = computed(() => {
         const ordered = withSystemFirst(profiles.value);
@@ -89,6 +92,56 @@ export function useProfiles(markDirty) {
             }
             markDirty();
         }
+    };
+
+    // 置顶/取消置顶订阅组：同时把数组整理成「Nodes → 置顶区 → 普通区」
+    const togglePinProfile = (profileId) => {
+        const target = profiles.value.find((p) => p.id === profileId || p.customId === profileId);
+        if (!target || isSystemNodesProfile(target)) return;
+        const nextPinned = !isPinnedItem(target);
+        const updated = { ...target, pinned: nextPinned };
+        const others = profiles.value.filter((p) => p !== target);
+        const system = others.find(isSystemNodesProfile);
+        const rest = others.filter((p) => !isSystemNodesProfile(p));
+        const pinnedRest = rest.filter(isPinnedItem);
+        const unpinnedRest = rest.filter((p) => !isPinnedItem(p));
+        if (nextPinned) pinnedRest.push(updated);
+        else unpinnedRest.unshift(updated);
+        profiles.value = [...(system ? [system] : []), ...pinnedRest, ...unpinnedRest];
+        markDirty();
+    };
+
+    // 手动排序：Nodes 固定第一，置顶区与普通区各自内部上下移动，不跨区
+    const reorderProfile = (profileId, direction) => {
+        const list = profiles.value;
+        const fromIndex = list.findIndex(
+            (profile) => profile.id === profileId || profile.customId === profileId
+        );
+        if (fromIndex === -1) return;
+        const item = list[fromIndex];
+        if (isSystemNodesProfile(item)) return;
+        const pinned = isPinnedItem(item);
+        let toIndex = -1;
+        if (direction === 'up') {
+            for (let i = fromIndex - 1; i >= 0; i--) {
+                if (isSystemNodesProfile(list[i])) break;
+                if (isPinnedItem(list[i]) === pinned) {
+                    toIndex = i;
+                    break;
+                }
+            }
+        } else {
+            for (let i = fromIndex + 1; i < list.length; i++) {
+                if (isPinnedItem(list[i]) === pinned) {
+                    toIndex = i;
+                    break;
+                }
+            }
+        }
+        if (toIndex === -1) return;
+        const [moved] = list.splice(fromIndex, 1);
+        list.splice(toIndex, 0, moved);
+        markDirty();
     };
 
     const handleAddProfile = () => {
@@ -255,6 +308,8 @@ export function useProfiles(markDirty) {
         showDeleteProfilesModal,
         initializeProfiles: () => {}, // No-op now
         handleProfileToggle,
+        togglePinProfile,
+        reorderProfile,
         handleAddProfile,
         handleEditProfile,
         handleSaveProfile,

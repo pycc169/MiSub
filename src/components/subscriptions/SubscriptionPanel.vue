@@ -21,6 +21,7 @@
         getAirportIdentityName,
         createAirportGroupId,
     } from '../../utils/airport-identity.js';
+    import { isPinnedGroup, isPinnedItem, sortPinnedFirst } from '../../utils/pinned-order.js';
 
     const { layoutMode } = useUIStore();
     const { t } = useI18n();
@@ -69,6 +70,7 @@
         'reset-group',
         'assign-airport-group',
         'split-airport-group',
+        'toggle-pin',
         'clearStatusFilter',
         'update:itemsPerPage',
         'update:columns',
@@ -99,6 +101,7 @@
     const handleEdit = (id) => emit('edit', id);
     const handleUpdate = (id) => emit('updateNodeCount', id);
     const handlePreview = (id) => emit('preview', id);
+    const handleTogglePin = (id) => emit('toggle-pin', id);
     const handleQRCode = (id) => emit('qrcode', id);
     const handleAdd = () => emit('add');
     const handleChangePage = (page) => emit('changePage', page);
@@ -274,11 +277,16 @@
             map.get(key).push(sub);
         });
 
-        return order.map((key) => ({
+        const groups = order.map((key) => ({
             key: key || '__other__',
             host: key,
-            items: map.get(key),
+            items: sortPinnedFirst(map.get(key) || []),
         }));
+        // 含置顶订阅的机场分组整体排到最前，其余保持原顺序
+        return [
+            ...groups.filter((group) => isPinnedGroup(group.items)),
+            ...groups.filter((group) => !isPinnedGroup(group.items)),
+        ];
     });
 
     /** 只有多条目站点才值得折叠；单条目站点直接平铺，避免多余的展开操作。 */
@@ -297,10 +305,23 @@
         )
     );
 
-    /** 单条目站点仅在当前页平铺展示。 */
+    const singleItemGroups = computed(() =>
+        groupedSubscriptions.value.filter((g) => g.items.length === 1)
+    );
+
+    /** 置顶的单条目订阅：直接平铺在当前页最前面。 */
+    const pinnedUngroupedSubscriptions = computed(() =>
+        singleItemGroups.value
+            .filter((g) => isPinnedItem(g.items[0]) && pageSubscriptionIds.value.has(g.items[0].id))
+            .flatMap((g) => g.items)
+    );
+
+    /** 未置顶的单条目站点仅在当前页平铺展示。 */
     const ungroupedSubscriptions = computed(() =>
-        groupedSubscriptions.value
-            .filter((g) => g.items.length === 1 && pageSubscriptionIds.value.has(g.items[0].id))
+        singleItemGroups.value
+            .filter(
+                (g) => !isPinnedItem(g.items[0]) && pageSubscriptionIds.value.has(g.items[0].id)
+            )
             .flatMap((g) => g.items)
     );
 
@@ -320,7 +341,10 @@
         (groups) => {
             const next = new Set(collapsedGroups.value);
             groups.forEach((group) => {
-                if (!knownGroupKeys.value.has(group.key)) next.add(group.key);
+                // 含置顶卡片的分组默认展开，避免置顶后看不到内容
+                if (!knownGroupKeys.value.has(group.key) && !isPinnedGroup(group.items)) {
+                    next.add(group.key);
+                }
             });
             groups.forEach((group) => knownGroupKeys.value.add(group.key));
             collapsedGroups.value = next;
@@ -331,7 +355,10 @@
     const isGrouped = computed(() => collapsibleGroups.value.length > 0);
 
     const collapseAllGroups = () => {
-        collapsedGroups.value = new Set(collapsibleGroups.value.map((g) => g.key));
+        // 置顶分组保持展开，否则置顶卡片会被藏起来
+        collapsedGroups.value = new Set(
+            collapsibleGroups.value.filter((g) => !isPinnedGroup(g.items)).map((g) => g.key)
+        );
     };
 
     const expandAllGroups = () => {
@@ -508,12 +535,14 @@
                             <Card
                                 :misub="subscription"
                                 :persistence-enabled="persistenceEnabled"
+                                :is-sorting="isSorting"
                                 @delete="handleDelete(subscription.id)"
                                 @change="handleSortEnd"
                                 @update="handleUpdate(subscription.id)"
                                 @edit="handleEdit(subscription.id)"
                                 @preview="handlePreview(subscription.id)"
                                 @qrcode="handleQRCode(subscription.id)"
+                                @toggle-pin="handleTogglePin(subscription.id)"
                                 @applyDetectedName="
                                     (name) => handleApplyDetectedName(subscription, name)
                                 "
@@ -526,6 +555,35 @@
         <div v-else-if="paginatedSubscriptions.length > 0" class="space-y-4">
             <!-- 按站点分组：同站点的多个订阅源折叠为一组 -->
             <template v-if="isGrouped">
+                <!-- 置顶的单条目订阅排在最前 -->
+                <div
+                    v-if="pinnedUngroupedSubscriptions.length > 0"
+                    class="grid gap-3"
+                    :class="gridClass"
+                >
+                    <div
+                        v-for="(subscription, index) in pinnedUngroupedSubscriptions"
+                        :key="subscription.id"
+                        class="list-item-animation"
+                        :style="{ '--delay-index': index }"
+                    >
+                        <Card
+                            :misub="subscription"
+                            :persistence-enabled="persistenceEnabled"
+                            :is-sorting="isSorting"
+                            @delete="handleDelete(subscription.id)"
+                            @change="handleSortEnd"
+                            @update="handleUpdate(subscription.id)"
+                            @edit="handleEdit(subscription.id)"
+                            @preview="handlePreview(subscription.id)"
+                            @qrcode="handleQRCode(subscription.id)"
+                            @toggle-pin="handleTogglePin(subscription.id)"
+                            @applyDetectedName="
+                                (name) => handleApplyDetectedName(subscription, name)
+                            "
+                        />
+                    </div>
+                </div>
                 <template v-for="group in visibleCollapsibleGroups" :key="group.key">
                     <div
                         class="rounded-xl border border-gray-100/80 bg-white/70 shadow-sm dark:border-white/10 dark:bg-gray-900/50"
@@ -557,6 +615,12 @@
                                 <span
                                     class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300"
                                     >{{ group.items.length }}</span
+                                >
+                                <span
+                                    v-if="isPinnedGroup(group.items)"
+                                    data-testid="airport-group-pinned-badge"
+                                    class="shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400"
+                                    >{{ t('actions.pinnedBadge') }}</span
                                 >
                             </button>
                             <div class="flex shrink-0 items-center gap-2">
@@ -624,12 +688,14 @@
                                 <Card
                                     :misub="subscription"
                                     :persistence-enabled="persistenceEnabled"
+                                    :is-sorting="isSorting"
                                     @delete="handleDelete(subscription.id)"
                                     @change="handleSortEnd"
                                     @update="handleUpdate(subscription.id)"
                                     @edit="handleEdit(subscription.id)"
                                     @preview="handlePreview(subscription.id)"
                                     @qrcode="handleQRCode(subscription.id)"
+                                    @toggle-pin="handleTogglePin(subscription.id)"
                                     @applyDetectedName="
                                         (name) => handleApplyDetectedName(subscription, name)
                                     "
@@ -648,12 +714,14 @@
                         <Card
                             :misub="subscription"
                             :persistence-enabled="persistenceEnabled"
+                            :is-sorting="isSorting"
                             @delete="handleDelete(subscription.id)"
                             @change="handleSortEnd"
                             @update="handleUpdate(subscription.id)"
                             @edit="handleEdit(subscription.id)"
                             @preview="handlePreview(subscription.id)"
                             @qrcode="handleQRCode(subscription.id)"
+                            @toggle-pin="handleTogglePin(subscription.id)"
                             @applyDetectedName="
                                 (name) => handleApplyDetectedName(subscription, name)
                             "
@@ -671,12 +739,14 @@
                     <Card
                         :misub="subscription"
                         :persistence-enabled="persistenceEnabled"
+                        :is-sorting="isSorting"
                         @delete="handleDelete(subscription.id)"
                         @change="handleSortEnd"
                         @update="handleUpdate(subscription.id)"
                         @edit="handleEdit(subscription.id)"
                         @preview="handlePreview(subscription.id)"
                         @qrcode="handleQRCode(subscription.id)"
+                        @toggle-pin="handleTogglePin(subscription.id)"
                         @applyDetectedName="(name) => handleApplyDetectedName(subscription, name)"
                     />
                 </div>

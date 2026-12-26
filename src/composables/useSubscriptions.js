@@ -11,6 +11,7 @@ import { getAirportIdentityKey } from '../utils/airport-identity.js';
 import { filterAutoUpdateSubscriptions } from '../utils/auto-update.js';
 import { readColumnsPreference, readPageSizePreference } from '../utils/card-layout.js';
 import { writeRawPreference } from '../utils/local-preference.js';
+import { isPinnedGroup, isPinnedItem, sortPinnedFirst } from '../utils/pinned-order.js';
 
 const isDev = import.meta.env.DEV;
 
@@ -77,11 +78,15 @@ export function useSubscriptions(markDirty) {
             groups.get(key).push(sub);
         });
         const grouped = [...groups.entries()].sort(([, left], [, right]) => {
+            // 含置顶订阅的机场分组整体排最前，其次多条目分组，其余保持原顺序
+            const leftPinned = isPinnedGroup(left) ? 1 : 0;
+            const rightPinned = isPinnedGroup(right) ? 1 : 0;
+            if (rightPinned !== leftPinned) return rightPinned - leftPinned;
             const leftMerged = left.length > 1 ? 1 : 0;
             const rightMerged = right.length > 1 ? 1 : 0;
             return rightMerged - leftMerged;
         });
-        grouped.forEach(([, items]) => ordered.push(...items));
+        grouped.forEach(([, items]) => ordered.push(...sortPinnedFirst(items)));
         return ordered;
     });
 
@@ -307,6 +312,15 @@ export function useSubscriptions(markDirty) {
         }
     }
 
+    // 置顶/取消置顶单条订阅：置顶卡片排最前，其所属机场分组整体上浮
+    function togglePinSubscription(subId) {
+        const target = subscriptions.value.find((s) => s.id === subId);
+        if (!target) return;
+        updateSubscription({ ...target, pinned: !isPinnedItem(target) });
+        // 置顶后卡片会回到第一页顶部，切回第一页让用户直接看到结果
+        subsCurrentPage.value = 1;
+    }
+
     function deleteSubscription(subId) {
         dataStore.removeSubscription(subId);
         // 清理组合订阅中对该订阅源的引用
@@ -524,6 +538,7 @@ export function useSubscriptions(markDirty) {
         changeSubsPage,
         addSubscription,
         updateSubscription,
+        togglePinSubscription,
         deleteSubscription,
         deleteAllSubscriptions,
         addSubscriptionsFromBulk,

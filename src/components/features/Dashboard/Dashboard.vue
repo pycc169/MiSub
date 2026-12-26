@@ -143,6 +143,7 @@
         changeSubsPage,
         addSubscription,
         updateSubscription,
+        togglePinSubscription,
         deleteSubscription,
         deleteAllSubscriptions,
         addSubscriptionsFromBulk,
@@ -206,6 +207,8 @@
         showDeleteProfilesModal,
         initializeProfiles,
         handleProfileToggle,
+        togglePinProfile,
+        reorderProfile,
         handleAddProfile,
         handleEditProfile,
         handleSaveProfile,
@@ -476,17 +479,7 @@
     };
 
     const handleProfileReorder = (profileId, direction) => {
-        const fromIndex = profiles.value.findIndex(
-            (profile) => profile.id === profileId || profile.customId === profileId
-        );
-        if (fromIndex === -1) return;
-
-        const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
-        if (toIndex < 0 || toIndex >= profiles.value.length) return;
-
-        const [item] = profiles.value.splice(fromIndex, 1);
-        profiles.value.splice(toIndex, 0, item);
-        markDirty();
+        reorderProfile(profileId, direction);
     };
 
     // 备份函数由 useBackupLogic 提供
@@ -550,6 +543,7 @@
                     @delete-all="showDeleteSubsModal = true"
                     @preview="handlePreviewSubscription"
                     @reorder="reorderSubscriptions"
+                    @toggle-pin="togglePinSubscription"
                     @qrcode="(id) => handleQRCode(id, 'subscription')"
                     @import="showBulkImportModal = true"
                     @rename-group="renameAirportGroup"
@@ -630,6 +624,7 @@
                     @preview="handlePreviewProfile"
                     @viewLogs="handleViewLogs"
                     @reorder="handleProfileReorder"
+                    @toggle-pin="togglePinProfile"
                     @qrcode="(id) => handleQRCode(id, 'profile')"
                     @toggle-sort="isSortingProfiles = !isSortingProfiles"
                 />

@@ -50,6 +50,7 @@
         changeSubsPage,
         addSubscription,
         updateSubscription,
+        togglePinSubscription,
         deleteSubscription,
         deleteAllSubscriptions,
         addSubscriptionsFromBulk,
@@ -230,6 +231,7 @@
             @delete-all="showDeleteSubsModal = true"
             @preview="handlePreviewSubscription"
             @reorder="reorderSubscriptions"
+            @toggle-pin="togglePinSubscription"
             @import="openBulkImportModal"
             @qrcode="handleQRCode"
             @update-search="subscriptionSearchQuery = $event"

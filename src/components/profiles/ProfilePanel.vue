@@ -7,6 +7,8 @@
     import EmptyState from '@/components/ui/EmptyState.vue';
     import { getCardGridClass } from '@/utils/card-layout.js';
     import { useI18n } from '../../i18n/index.js';
+    import { isSystemNodesProfile } from '../../utils/system-profile.js';
+    import { isPinnedItem } from '../../utils/pinned-order.js';
 
     const { t } = useI18n();
 
@@ -49,6 +51,7 @@
         'updateSearch',
         'update:itemsPerPage',
         'update:columns',
+        'toggle-pin',
     ]);
 
     const profileGridClass = computed(() => getCardGridClass(props.columns));
@@ -59,6 +62,18 @@
     });
 
     const visibleCount = computed(() => props.filteredCount ?? props.profiles.length);
+
+    // 无分页数据时（如 Dashboard 精简面板）也保证 Nodes 第一、置顶组紧跟其后
+    const sortPinnedProfiles = (list) => {
+        const items = (Array.isArray(list) ? list : []).filter(Boolean);
+        const system = items.find(isSystemNodesProfile);
+        const rest = items.filter((p) => p !== system);
+        return [
+            ...(system ? [system] : []),
+            ...rest.filter(isPinnedItem),
+            ...rest.filter((p) => !isPinnedItem(p)),
+        ];
+    };
 
     const displayProfiles = computed(() => {
         if (props.isSorting) {
@@ -72,12 +87,13 @@
         if (props.totalPages !== undefined) {
             return props.paginatedProfiles || [];
         }
-        return props.profiles || [];
+        return sortPinnedProfiles(props.profiles);
     });
 
     const handleEdit = (profileId) => emit('edit', profileId);
     const handleDelete = (profileId) => emit('delete', profileId);
     const handleToggle = (event) => emit('toggle', event);
+    const handleTogglePin = (profileId) => emit('toggle-pin', profileId);
     const handleOpenCopy = (profileId) => emit('openCopy', profileId);
     const handlePreview = (profileId) => emit('preview', profileId);
     const handleAdd = () => emit('add');
@@ -228,6 +244,7 @@
                         @qrcode="handleQRCode(profile.id)"
                         @move-up="handleMoveUp(profile.id)"
                         @move-down="handleMoveDown(profile.id)"
+                        @toggle-pin="handleTogglePin(profile.id)"
                         @view-logs="emit('viewLogs', profile.id)"
                         @open-copy="handleOpenCopy(profile.id)"
                     />

@@ -21,6 +21,11 @@
             type: Boolean,
             default: false,
         },
+        // 手动排序模式下隐藏置顶按钮，避免与拖拽排序冲突
+        isSorting: {
+            type: Boolean,
+            default: false,
+        },
     });
 
     const emit = defineEmits([
@@ -31,9 +36,12 @@
         'preview',
         'qrcode',
         'applyDetectedName',
+        'toggle-pin',
     ]);
     const { t } = useI18n();
     const { showToast } = useToastStore();
+
+    const isPinned = computed(() => props.misub?.pinned === true);
 
     // 点击订阅地址直接复制：只读输入框本身可点，右侧图标提示复制/已复制
     const urlCopied = ref(false);
@@ -350,6 +358,13 @@
                         :class="protocolStyle.style"
                     >
                         {{ protocolStyle.text }}
+                    </span>
+                    <span
+                        v-if="isPinned"
+                        data-testid="subscription-pinned-badge"
+                        class="shrink-0 whitespace-nowrap rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tracking-tight text-amber-600 dark:text-amber-400"
+                    >
+                        {{ t('actions.pinnedBadge') }}
                     </span>
                     <span
                         v-if="autoUpdatePaused"
@@ -739,6 +754,37 @@
                 <Switch v-model="misub.enabled" @change="emit('change')" />
 
                 <div class="flex items-center gap-3">
+                    <button
+                        v-if="!isSorting"
+                        type="button"
+                        data-testid="subscription-pin-toggle"
+                        @click.stop="emit('toggle-pin')"
+                        class="p-1.5 rounded-full transition-colors touch-target"
+                        :class="
+                            isPinned
+                                ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400'
+                                : 'text-gray-500 hover:bg-primary-50 hover:text-primary-500 dark:text-gray-400 dark:hover:bg-white/10'
+                        "
+                        :title="isPinned ? t('actions.unpin') : t('actions.pin')"
+                        :aria-label="isPinned ? t('actions.unpin') : t('actions.pin')"
+                        :aria-pressed="isPinned"
+                    >
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            class="w-4 h-4"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"
+                            />
+                            <path stroke-linecap="round" d="M12 14v7" />
+                        </svg>
+                    </button>
                     <button
                         @click.stop="emit('update')"
                         :disabled="misub.isUpdating"

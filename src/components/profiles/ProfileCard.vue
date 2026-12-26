@@ -36,9 +36,11 @@
         'move-down',
         'view-logs',
         'qrcode',
+        'toggle-pin',
     ]);
 
     const isSystem = computed(() => isSystemNodesProfile(props.profile));
+    const isPinned = computed(() => !isSystem.value && props.profile?.pinned === true);
     const subscriptionCount = computed(() =>
         Array.isArray(props.profile?.subscriptions) ? props.profile.subscriptions.length : 0
     );
@@ -71,6 +73,13 @@
                         class="rounded-full bg-primary-100 px-2.5 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
                     >
                         {{ t('profiles.defaultBadge') }}
+                    </span>
+                    <span
+                        v-if="isPinned"
+                        data-testid="profile-pinned-badge"
+                        class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"
+                    >
+                        {{ t('actions.pinnedBadge') }}
                     </span>
                     <span
                         class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300"
@@ -298,6 +307,37 @@
                 </button>
             </div>
             <div class="flex items-center gap-1 transition-opacity duration-200">
+                <button
+                    v-if="!isSorting && !isSystem"
+                    type="button"
+                    data-testid="profile-pin-toggle"
+                    @click.stop="emit('toggle-pin')"
+                    class="rounded-full p-1 transition-colors touch-target"
+                    :class="
+                        isPinned
+                            ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400'
+                            : 'text-gray-500 hover:bg-gray-500/10 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-200'
+                    "
+                    :title="isPinned ? t('actions.unpin') : t('actions.pin')"
+                    :aria-label="isPinned ? t('actions.unpin') : t('actions.pin')"
+                    :aria-pressed="isPinned"
+                >
+                    <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        class="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"
+                        />
+                        <path stroke-linecap="round" d="M12 14v7" />
+                    </svg>
+                </button>
                 <template v-if="isSorting && !isSystem">
                     <button
                         @click="emit('move-up')"
