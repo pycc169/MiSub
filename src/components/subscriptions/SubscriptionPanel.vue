@@ -346,6 +346,12 @@
             .flatMap((g) => g.items)
     );
 
+    /** 分组之后的单条卡片合并在同一个网格里，置顶项在前，避免不满一行就换行。 */
+    const singleSubscriptions = computed(() => [
+        ...pinnedUngroupedSubscriptions.value,
+        ...ungroupedSubscriptions.value,
+    ]);
+
     const toggleGroup = (key) => {
         const next = new Set(collapsedGroups.value);
         if (next.has(key)) next.delete(key);
@@ -694,38 +700,10 @@
                         </div>
                     </div>
                 </template>
-                <!-- 置顶的单条目订阅排在分组之后 -->
-                <div
-                    v-if="pinnedUngroupedSubscriptions.length > 0"
-                    class="grid gap-3"
-                    :class="gridClass"
-                >
+                <!-- 剩余单条卡片（置顶在前）共用一个网格，行内填满后再换行 -->
+                <div v-if="singleSubscriptions.length > 0" class="grid gap-3" :class="gridClass">
                     <div
-                        v-for="(subscription, index) in pinnedUngroupedSubscriptions"
-                        :key="subscription.id"
-                        class="list-item-animation"
-                        :style="{ '--delay-index': index }"
-                    >
-                        <Card
-                            :misub="subscription"
-                            :persistence-enabled="persistenceEnabled"
-                            :is-sorting="isSorting"
-                            @delete="handleDelete(subscription.id)"
-                            @change="handleSortEnd"
-                            @update="handleUpdate(subscription.id)"
-                            @edit="handleEdit(subscription.id)"
-                            @preview="handlePreview(subscription.id)"
-                            @qrcode="handleQRCode(subscription.id)"
-                            @toggle-pin="handleTogglePin(subscription.id)"
-                            @applyDetectedName="
-                                (name) => handleApplyDetectedName(subscription, name)
-                            "
-                        />
-                    </div>
-                </div>
-                <div v-if="ungroupedSubscriptions.length > 0" class="grid gap-3" :class="gridClass">
-                    <div
-                        v-for="(subscription, index) in ungroupedSubscriptions"
+                        v-for="(subscription, index) in singleSubscriptions"
                         :key="subscription.id"
                         class="list-item-animation"
                         :style="{ '--delay-index': index }"

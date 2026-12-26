@@ -166,13 +166,19 @@ describe('订阅面板置顶展示', () => {
             makeSub('b1', 'B1', 'https://beta-airport.com/1'),
             makeSub('b2', 'B2', 'https://beta-airport.com/2', { pinned: true }),
             makeSub('c1', 'C1', 'https://gamma-airport.com/1', { pinned: true }),
+            makeSub('d1', 'D1', 'https://delta-airport.com/1'),
         ];
         const wrapper = mountPanel(subs);
         await wrapper.vm.$nextTick();
 
-        const names = wrapper.findAll('.stub-card').map((node) => node.text());
-        // B 组（置顶）→ A 组 → C1（置顶单条），组内 B2 置顶在前
-        expect(names.slice(0, 5)).toEqual(['B2', 'B1', 'A1', 'A2', 'C1']);
+        const cards = wrapper.findAll('.stub-card');
+        const names = cards.map((node) => node.text());
+        // B 组（置顶）→ A 组 → C1（置顶单条）→ D1（普通单条），组内 B2 置顶在前
+        expect(names.slice(0, 6)).toEqual(['B2', 'B1', 'A1', 'A2', 'C1', 'D1']);
+        // 置顶单条与普通单条共用一个网格，避免第一行不满就换行
+        const c1Grid = cards.find((node) => node.text() === 'C1').element.closest('.grid');
+        const d1Grid = cards.find((node) => node.text() === 'D1').element.closest('.grid');
+        expect(c1Grid).toBe(d1Grid);
         expect(wrapper.find('[data-testid="airport-group-pinned-badge"]').exists()).toBe(true);
         const toggles = wrapper.findAll('button[aria-expanded]');
         // 含置顶卡片的组也默认折叠
