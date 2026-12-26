@@ -163,6 +163,45 @@ describe('D1 节点持久化服务（单行快照）', () => {
         expect(snapshot.nodes[0]).toContain('us.example');
     });
 
+    it('HTTP(S) 代理节点在持久化快照中保留（#559）', async () => {
+        // Clash 订阅里的 type: http 节点（含 tls: true 的 HTTPS 代理）入库时不能被白名单误杀
+        const clashYaml = [
+            'proxies:',
+            '  - name: HTTP-Node',
+            '    type: http',
+            '    server: http.example',
+            '    port: 8080',
+            '    username: user',
+            '    password: pass',
+            '  - name: HTTPS-Node',
+            '    type: http',
+            '    server: https.example',
+            '    port: 443',
+            '    username: user',
+            '    password: pass',
+            '    tls: true',
+            '  - name: HK',
+            '    type: trojan',
+            '    server: a.example',
+            '    port: 443',
+            '    password: pass',
+        ].join('\n');
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response(clashYaml, { status: 200 }))
+        );
+        const env = { MISUB_DB: createD1() };
+
+        const result = await refreshSubscriptionSnapshot(env, SUB, { reason: 'test' });
+        expect(result.success).toBe(true);
+        expect(result.nodeCount).toBe(3);
+
+        const snapshot = await getNodeSnapshotForOutput(env, SUB);
+        expect(snapshot.nodeCount).toBe(3);
+        expect(snapshot.nodes.some((n) => n.startsWith('http://'))).toBe(true);
+        expect(snapshot.nodes.some((n) => n.startsWith('https://'))).toBe(true);
+    });
+
     it('刷新失败时保留旧快照，不会清空节点', async () => {
         const env = { MISUB_DB: createD1() };
         vi.stubGlobal(

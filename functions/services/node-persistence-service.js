@@ -45,6 +45,10 @@ const REAL_PROXY_PROTOCOLS = [
     'anytls://',
     'socks5://',
     'socks://',
+    // HTTP(S) 代理节点（含 gost 伪装的 TLS HTTP 代理）也是真实节点，
+    // 与 subscription-service.js 的白名单保持一致，避免持久化入库时被过滤掉（#559）
+    'http://',
+    'https://',
     'naive+https://',
     'naive+quic://',
     'wireguard://',
