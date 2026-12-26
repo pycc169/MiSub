@@ -7,6 +7,8 @@ import { getProfileShareIdentifier } from '../utils/profile-link.js';
 import { copyTextToClipboard } from '../utils/clipboard.js';
 import { t } from '../i18n/index.js';
 import { isSystemNodesProfile } from '../utils/system-profile.js';
+import { readColumnsPreference, readPageSizePreference } from '../utils/card-layout.js';
+import { writeRawPreference } from '../utils/local-preference.js';
 
 export function useProfiles(markDirty) {
     const { showToast } = useToastStore();
@@ -20,7 +22,16 @@ export function useProfiles(markDirty) {
     const showDeleteProfilesModal = ref(false);
 
     const profilesCurrentPage = ref(1);
-    const profilesItemsPerPage = 20;
+    const profilesItemsPerPage = ref(readPageSizePreference('profilesPPS', 20));
+    const profilesColumns = ref(readColumnsPreference('profilesColumns', 3));
+
+    watch(profilesItemsPerPage, (value) => {
+        writeRawPreference('profilesPPS', value);
+        profilesCurrentPage.value = 1;
+    });
+    watch(profilesColumns, (value) => {
+        writeRawPreference('profilesColumns', value);
+    });
 
     const searchQuery = ref('');
     const withSystemFirst = (list) => {
@@ -48,12 +59,14 @@ export function useProfiles(markDirty) {
         );
     });
 
-    const profilesTotalPages = computed(() =>
-        Math.ceil(filteredProfiles.value.length / profilesItemsPerPage)
-    );
+    const profilesTotalPages = computed(() => {
+        if (profilesItemsPerPage.value === -1) return 1;
+        return Math.ceil(filteredProfiles.value.length / profilesItemsPerPage.value);
+    });
     const paginatedProfiles = computed(() => {
-        const start = (profilesCurrentPage.value - 1) * profilesItemsPerPage;
-        const end = start + profilesItemsPerPage;
+        if (profilesItemsPerPage.value === -1) return filteredProfiles.value;
+        const start = (profilesCurrentPage.value - 1) * profilesItemsPerPage.value;
+        const end = start + profilesItemsPerPage.value;
         return filteredProfiles.value.slice(start, end);
     });
 
@@ -257,6 +270,8 @@ export function useProfiles(markDirty) {
         // Pagination exports
         profilesCurrentPage,
         profilesTotalPages,
+        profilesItemsPerPage,
+        profilesColumns,
         paginatedProfiles,
         changeProfilesPage,
     };

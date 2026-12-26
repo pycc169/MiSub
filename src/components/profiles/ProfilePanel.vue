@@ -3,7 +3,9 @@
     import ProfileCard from './ProfileCard.vue';
     import MoreActionsMenu from '@/components/shared/MoreActionsMenu.vue';
     import PanelPagination from '@/components/shared/PanelPagination.vue';
+    import CardLayoutControls from '@/components/shared/CardLayoutControls.vue';
     import EmptyState from '@/components/ui/EmptyState.vue';
+    import { getCardGridClass } from '@/utils/card-layout.js';
     import { useI18n } from '../../i18n/index.js';
 
     const { t } = useI18n();
@@ -27,6 +29,8 @@
         searchable: { type: Boolean, default: false },
         searchQuery: { type: String, default: '' },
         filteredCount: { type: Number, default: undefined },
+        itemsPerPage: { type: Number, default: 20 },
+        columns: { type: Number, default: 3 },
     });
 
     const emit = defineEmits([
@@ -43,7 +47,11 @@
         'qrcode',
         'toggle-sort',
         'updateSearch',
+        'update:itemsPerPage',
+        'update:columns',
     ]);
+
+    const profileGridClass = computed(() => getCardGridClass(props.columns));
 
     const searchModel = computed({
         get: () => props.searchQuery,
@@ -116,7 +124,16 @@
                             >{{ profiles.length }}</span
                         >
                     </div>
-                    <div class="flex items-center gap-2 sm:w-auto justify-end sm:justify-start">
+                    <div
+                        class="flex flex-wrap items-center gap-2 sm:w-auto justify-end sm:justify-start"
+                    >
+                        <CardLayoutControls
+                            v-if="!isSorting && !compact"
+                            :items-per-page="itemsPerPage"
+                            :columns="columns"
+                            @update:items-per-page="emit('update:itemsPerPage', $event)"
+                            @update:columns="emit('update:columns', $event)"
+                        />
                         <button
                             @click="handleAdd"
                             class="shrink-0 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
@@ -197,7 +214,7 @@
                     compact
                         ? 'grid-cols-1'
                         : displayProfiles.length > 1
-                          ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                          ? profileGridClass
                           : 'grid-cols-1'
                 "
             >

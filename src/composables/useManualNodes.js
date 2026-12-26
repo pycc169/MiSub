@@ -8,6 +8,7 @@ import { extractNodeName, extractHostAndPort } from '../lib/utils.js';
 import { pingNode } from '../utils/ping.js';
 import { filterManualNodes, isManualNodeEntry } from './manual-nodes/filters.js';
 import { readRawPreference, writeRawPreference } from '../utils/local-preference.js';
+import { readColumnsPreference } from '../utils/card-layout.js';
 import { buildDedupPlan as buildDedupPlanCore } from './manual-nodes/dedup.js';
 import { buildAutoSortedSubscriptions } from './manual-nodes/sorting.js';
 import {
@@ -38,6 +39,11 @@ export function useManualNodes(markDirty) {
     watch(manualNodesPerPage, (newVal) => {
         writeRawPreference('manualNodesPPS', newVal);
         manualNodesCurrentPage.value = 1;
+    });
+
+    const manualNodesColumns = ref(readColumnsPreference('manualNodesColumns', 3));
+    watch(manualNodesColumns, (newVal) => {
+        writeRawPreference('manualNodesColumns', newVal);
     });
 
     const activeGroupFilter = ref(null); // null = all, or group name string
@@ -455,6 +461,7 @@ export function useManualNodes(markDirty) {
         batchUpdateGroup, // New
         batchDeleteNodes, // New
         manualNodesPerPage, // Added
+        manualNodesColumns,
         pingResults,
         pingingNodes,
         pingNodeId,

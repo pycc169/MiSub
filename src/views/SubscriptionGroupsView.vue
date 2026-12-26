@@ -44,6 +44,8 @@
         searchQuery: subscriptionSearchQuery,
         subsCurrentPage,
         subsTotalPages,
+        subsItemsPerPage,
+        subsColumns,
         paginatedSubscriptions,
         changeSubsPage,
         addSubscription,
@@ -210,8 +212,12 @@
             :status-filter-label="statusFilterLabel"
             :current-page="subsCurrentPage"
             :total-pages="subsTotalPages"
+            :items-per-page="subsItemsPerPage"
+            :columns="subsColumns"
             :is-sorting="isSortingSubs"
             searchable
+            @update:items-per-page="subsItemsPerPage = $event"
+            @update:columns="subsColumns = $event"
             @clear-status-filter="clearStatusFilter"
             @add="handleAddSubscription"
             @delete="handleDeleteSubscriptionWithCleanup"

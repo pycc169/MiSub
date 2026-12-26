@@ -6,6 +6,7 @@
     import PanelPagination from '@/components/shared/PanelPagination.vue';
     import EmptyState from '@/components/ui/EmptyState.vue';
     import { useI18n } from '@/i18n/index.js';
+    import { getManualCardGridClass } from '@/utils/card-layout.js';
 
     const { t } = useI18n();
 
@@ -24,10 +25,13 @@
         baseTotalPages: { type: Number, default: 1 },
         draggableManualNodes: { type: Array, default: () => [] },
         itemsPerPage: { type: Number, default: 24 }, // Added
+        columns: { type: Number, default: 3 },
         pingResults: { type: Object, default: () => ({}) },
         pingingNodes: { type: Object, default: () => new Set() },
         compactGrid: { type: Boolean, default: false },
     });
+
+    const cardGridClass = computed(() => getManualCardGridClass(props.columns, props.compactGrid));
 
     const emit = defineEmits([
         'update:draggableManualNodes',
@@ -77,11 +81,7 @@
                 <draggable
                     tag="div"
                     class="grid gap-4"
-                    :class="
-                        compactGrid
-                            ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-2'
-                            : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3'
-                    "
+                    :class="cardGridClass"
                     v-model="draggableModel"
                     item-key="id"
                     animation="300"
@@ -136,15 +136,7 @@
 
         <div v-else>
             <!-- Flat List Display (No Groups) -->
-            <div
-                v-if="viewMode === 'card'"
-                class="grid gap-4"
-                :class="
-                    compactGrid
-                        ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-2'
-                        : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3'
-                "
-            >
+            <div v-if="viewMode === 'card'" class="grid gap-4" :class="cardGridClass">
                 <div
                     v-for="(node, index) in paginatedNodes"
                     :key="node.id"
@@ -192,7 +184,6 @@
             :total-pages="displayTotalPages"
             :total-items="filteredNodes.length"
             :items-per-page="itemsPerPage"
-            :show-items-per-page="true"
             :show-total-items="true"
             @change-page="handleChangePage"
             @update:items-per-page="emit('update:itemsPerPage', $event)"

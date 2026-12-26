@@ -9,6 +9,8 @@ import { TIMING } from '../constants/timing.js';
 import { t } from '../i18n/index.js';
 import { getAirportIdentityKey } from '../utils/airport-identity.js';
 import { filterAutoUpdateSubscriptions } from '../utils/auto-update.js';
+import { readColumnsPreference, readPageSizePreference } from '../utils/card-layout.js';
+import { writeRawPreference } from '../utils/local-preference.js';
 
 const isDev = import.meta.env.DEV;
 
@@ -51,7 +53,16 @@ export function useSubscriptions(markDirty) {
     });
 
     const subsCurrentPage = ref(1);
-    const subsItemsPerPage = 20;
+    const subsItemsPerPage = ref(readPageSizePreference('subscriptionsPPS', 20));
+    const subsColumns = ref(readColumnsPreference('subscriptionsColumns', 3));
+
+    watch(subsItemsPerPage, (value) => {
+        writeRawPreference('subscriptionsPPS', value);
+        subsCurrentPage.value = 1;
+    });
+    watch(subsColumns, (value) => {
+        writeRawPreference('subscriptionsColumns', value);
+    });
     const enabledSubscriptions = computed(() => subscriptions.value.filter((s) => s.enabled));
 
     /** 保持同一站点订阅相邻，避免分页后多个机场组交错出现。 */
@@ -92,12 +103,14 @@ export function useSubscriptions(markDirty) {
         }, 0);
     });
 
-    const subsTotalPages = computed(() =>
-        Math.ceil(orderedFilteredSubscriptions.value.length / subsItemsPerPage)
-    );
+    const subsTotalPages = computed(() => {
+        if (subsItemsPerPage.value === -1) return 1;
+        return Math.ceil(orderedFilteredSubscriptions.value.length / subsItemsPerPage.value);
+    });
     const paginatedSubscriptions = computed(() => {
-        const start = (subsCurrentPage.value - 1) * subsItemsPerPage;
-        const end = start + subsItemsPerPage;
+        if (subsItemsPerPage.value === -1) return orderedFilteredSubscriptions.value;
+        const start = (subsCurrentPage.value - 1) * subsItemsPerPage.value;
+        const end = start + subsItemsPerPage.value;
         return orderedFilteredSubscriptions.value.slice(start, end);
     });
 
@@ -503,6 +516,8 @@ export function useSubscriptions(markDirty) {
         lastRefreshAt,
         subsCurrentPage,
         subsTotalPages,
+        subsItemsPerPage,
+        subsColumns,
         paginatedSubscriptions,
         totalRemainingTraffic,
         enabledSubscriptionsCount: computed(() => enabledSubscriptions.value.length),

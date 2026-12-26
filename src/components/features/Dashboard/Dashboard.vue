@@ -136,6 +136,8 @@
         lastRefreshAt: lastSubscriptionRefreshAt,
         subsCurrentPage,
         subsTotalPages,
+        subsItemsPerPage,
+        subsColumns,
         paginatedSubscriptions,
         totalRemainingTraffic,
         changeSubsPage,
@@ -163,6 +165,8 @@
         manualNodes,
         manualNodesCurrentPage,
         manualNodesTotalPages,
+        manualNodesPerPage,
+        manualNodesColumns,
         paginatedManualNodes,
         searchTerm,
         changeManualNodesPage,
@@ -527,7 +531,11 @@
                     :paginated-subscriptions="paginatedSubscriptions"
                     :current-page="subsCurrentPage"
                     :total-pages="subsTotalPages"
+                    :items-per-page="subsItemsPerPage"
+                    :columns="subsColumns"
                     :is-sorting="isSortingSubs"
+                    @update:items-per-page="subsItemsPerPage = $event"
+                    @update:columns="subsColumns = $event"
                     :persistence-enabled="persistenceEnabled"
                     @update-search="(query) => (subscriptionSearchQuery = query)"
                     @add="handleAddSubscription"
@@ -556,7 +564,11 @@
                     :paginated-manual-nodes="paginatedManualNodes"
                     :current-page="manualNodesCurrentPage"
                     :total-pages="manualNodesTotalPages"
+                    :items-per-page="manualNodesPerPage"
+                    :columns="manualNodesColumns"
                     :is-sorting="isSortingNodes"
+                    @update:items-per-page="manualNodesPerPage = $event"
+                    @update:columns="manualNodesColumns = $event"
                     :search-term="searchTerm"
                     :view-mode="manualNodeViewMode"
                     :active-group-filter="activeGroupFilter"

@@ -63,6 +63,7 @@
         batchUpdateGroup,
         batchDeleteNodes,
         manualNodesPerPage,
+        manualNodesColumns,
         pingResults,
         pingingNodes,
         pingNodeId,
@@ -200,7 +201,9 @@
             :groups="manualNodeGroups"
             :active-group-filter="activeGroupFilter"
             :items-per-page="manualNodesPerPage"
+            :columns="manualNodesColumns"
             @update:items-per-page="(val) => (manualNodesPerPage = val)"
+            @update:columns="(val) => (manualNodesColumns = val)"
             @add="handleAddNode"
             @delete="handleDeleteNodeWithCleanup"
             @edit="(id) => handleEditNode(manualNodes.find((n) => n.id === id))"

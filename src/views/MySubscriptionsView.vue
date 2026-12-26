@@ -52,6 +52,8 @@
         searchQuery: profileSearchQuery,
         profilesCurrentPage,
         profilesTotalPages,
+        profilesItemsPerPage,
+        profilesColumns,
         paginatedProfiles,
         changeProfilesPage,
     } = useProfiles(markDirty);
@@ -164,8 +166,12 @@
                 :current-page="profilesCurrentPage"
                 :search-query="profileSearchQuery"
                 :filtered-count="filteredProfiles.length"
+                :items-per-page="profilesItemsPerPage"
+                :columns="profilesColumns"
                 searchable
                 :total-pages="profilesTotalPages"
+                @update:items-per-page="profilesItemsPerPage = $event"
+                @update:columns="profilesColumns = $event"
                 :is-sorting="isProfileSorting"
                 @add="handleAddProfile"
                 @edit="handleEditProfile"

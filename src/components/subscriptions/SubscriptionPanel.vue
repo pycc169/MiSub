@@ -4,7 +4,9 @@
     import Card from '../ui/Card.vue';
     import MoreActionsMenu from '@/components/shared/MoreActionsMenu.vue';
     import PanelPagination from '@/components/shared/PanelPagination.vue';
+    import CardLayoutControls from '@/components/shared/CardLayoutControls.vue';
     import EmptyState from '@/components/ui/EmptyState.vue';
+    import { getCardGridClass } from '@/utils/card-layout.js';
     import Modal from '@/components/forms/Modal.vue';
     import { useUIStore } from '@/stores/ui';
     import { useI18n } from '@/i18n/index.js';
@@ -39,6 +41,8 @@
         statusFilterLabel: { type: String, default: '' },
         // D1 节点持久化是否开启：决定卡片上是否展示「已禁用自动刷新」徽标
         persistenceEnabled: { type: Boolean, default: false },
+        itemsPerPage: { type: Number, default: 20 },
+        columns: { type: Number, default: 3 },
     });
 
     const groupNameInput = ref('');
@@ -66,7 +70,11 @@
         'assign-airport-group',
         'split-airport-group',
         'clearStatusFilter',
+        'update:itemsPerPage',
+        'update:columns',
     ]);
+
+    const gridClass = computed(() => getCardGridClass(props.columns));
 
     const searchModel = computed({
         get: () => props.searchQuery,
@@ -367,6 +375,13 @@
                 <div
                     class="flex flex-wrap items-center gap-2 sm:w-auto justify-end sm:justify-start"
                 >
+                    <CardLayoutControls
+                        v-if="!isSorting && subscriptions.length > 0"
+                        :items-per-page="itemsPerPage"
+                        :columns="columns"
+                        @update:items-per-page="emit('update:itemsPerPage', $event)"
+                        @update:columns="emit('update:columns', $event)"
+                    />
                     <button
                         v-if="subscriptions.length > 1"
                         type="button"
@@ -486,7 +501,7 @@
             </div>
         </div>
         <div v-if="subscriptions.length > 0 && isSorting">
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid gap-3" :class="gridClass">
                 <draggable
                     tag="div"
                     class="contents"
@@ -604,7 +619,8 @@
                         </div>
                         <div
                             v-show="!isGroupCollapsed(group.key)"
-                            class="grid grid-cols-1 gap-3 border-t border-gray-100/80 p-3 sm:grid-cols-2 lg:grid-cols-3 dark:border-white/10"
+                            class="grid gap-3 border-t border-gray-100/80 p-3 dark:border-white/10"
+                            :class="gridClass"
                         >
                             <div
                                 v-for="(subscription, index) in group.items"
@@ -629,10 +645,7 @@
                         </div>
                     </div>
                 </template>
-                <div
-                    v-if="ungroupedSubscriptions.length > 0"
-                    class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                >
+                <div v-if="ungroupedSubscriptions.length > 0" class="grid gap-3" :class="gridClass">
                     <div
                         v-for="(subscription, index) in ungroupedSubscriptions"
                         :key="subscription.id"
@@ -655,7 +668,7 @@
                     </div>
                 </div>
             </template>
-            <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div v-else class="grid gap-3" :class="gridClass">
                 <div
                     v-for="(subscription, index) in paginatedSubscriptions"
                     :key="subscription.id"

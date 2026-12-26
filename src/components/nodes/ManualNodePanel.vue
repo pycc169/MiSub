@@ -20,6 +20,7 @@
         groups: { type: Array, default: () => [] },
         activeGroupFilter: { type: String, default: null }, // New
         itemsPerPage: { type: Number, default: 24 }, // Added
+        columns: { type: Number, default: 3 },
         pingResults: { type: Object, default: () => ({}) },
         pingingNodes: { type: Object, default: () => new Set() },
         compactGrid: { type: Boolean, default: false },
@@ -42,6 +43,7 @@
         'rename-group',
         'delete-group',
         'update:itemsPerPage', // Added
+        'update:columns',
         'open-batch-group-modal', // Added
         'ping',
         'ping-all',
@@ -186,6 +188,11 @@
             :view-mode="viewMode"
             :is-sorting="isSorting"
             :is-selection-mode="isSelectionMode"
+            :items-per-page="itemsPerPage"
+            :columns="columns"
+            :compact-grid="compactGrid"
+            @update:items-per-page="emit('update:itemsPerPage', $event)"
+            @update:columns="emit('update:columns', $event)"
             @update:search-term="handleSearchTermUpdate"
             @update:view-mode="handleSetViewMode"
             @set-group-filter="emit('set-group-filter', $event)"
@@ -232,6 +239,7 @@
             :base-page="props.currentPage"
             :base-total-pages="props.totalPages"
             :items-per-page="itemsPerPage"
+            :columns="columns"
             @update:items-per-page="emit('update:itemsPerPage', $event)"
             @toggle-select="toggleNodeSelection"
             @edit="handleEdit"

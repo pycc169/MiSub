@@ -1,6 +1,7 @@
 <script setup>
     import { computed } from 'vue';
     import MoreActionsMenu from '@/components/shared/MoreActionsMenu.vue';
+    import CardLayoutControls from '@/components/shared/CardLayoutControls.vue';
     import { useI18n } from '@/i18n/index.js';
     import { DEFAULT_GROUP_KEY } from '@/composables/manual-nodes/groups.js';
 
@@ -39,6 +40,18 @@
             type: Boolean,
             default: false,
         },
+        itemsPerPage: {
+            type: Number,
+            default: 24,
+        },
+        columns: {
+            type: Number,
+            default: 3,
+        },
+        compactGrid: {
+            type: Boolean,
+            default: false,
+        },
     });
 
     const emit = defineEmits([
@@ -55,6 +68,8 @@
         'ping-all',
         'sort-by-latency',
         'manage-groups',
+        'update:itemsPerPage',
+        'update:columns',
     ]);
 
     const searchModel = computed({
@@ -136,7 +151,7 @@
             </div>
             <div
                 data-testid="manual-node-toolbar-actions"
-                class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap"
+                class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-wrap"
             >
                 <div
                     data-testid="manual-node-search"
@@ -212,6 +227,14 @@
                         </svg>
                     </button>
                 </div>
+                <CardLayoutControls
+                    v-if="!isSorting"
+                    :items-per-page="itemsPerPage"
+                    :columns="columns"
+                    :show-columns="viewMode === 'card' && !compactGrid"
+                    @update:items-per-page="emit('update:itemsPerPage', $event)"
+                    @update:columns="emit('update:columns', $event)"
+                />
                 <button
                     @click="emit('ping-all')"
                     class="shrink-0 rounded-lg bg-green-500/10 px-4 py-2 text-sm font-medium text-green-700 transition-colors hover:bg-green-500/20 dark:text-green-400"
