@@ -113,6 +113,13 @@ describe('useAirportGroupActions', () => {
         expect(subscriptions.value[2].airportIdentity).toBeUndefined();
     });
 
+    it('指定分组只保留勾选成员，同组未勾选订阅退出并恢复自动分组', () => {
+        actions.setGroupIdentity(['a'], { groupId: 'g1', name: 'Old' });
+
+        expect(subscriptions.value[0].airportIdentity).toEqual({ groupId: 'g1', name: 'Old' });
+        expect(subscriptions.value[1].airportIdentity).toBeNull();
+    });
+
     it('resetIdentity 恢复自动分组并提示订阅名称未变', () => {
         actions.resetIdentity(['a', 'b', 'missing']);
 

@@ -159,7 +159,7 @@ describe('订阅面板置顶展示', () => {
             },
         });
 
-    it('置顶单条排最前，含置顶卡片的分组默认展开并上浮', async () => {
+    it('机场分组统一排在最上方（置顶组优先）且默认折叠，置顶单条排在分组之后', async () => {
         const subs = [
             makeSub('a1', 'A1', 'https://alpha-airport.com/1'),
             makeSub('a2', 'A2', 'https://alpha-airport.com/2'),
@@ -171,13 +171,12 @@ describe('订阅面板置顶展示', () => {
         await wrapper.vm.$nextTick();
 
         const names = wrapper.findAll('.stub-card').map((node) => node.text());
-        // C1（置顶单条）最前，随后是上浮的 B 组（B2 置顶在前），最后是折叠的 A 组
-        expect(names.slice(0, 4)).toEqual(['C1', 'B2', 'B1', 'A1']);
+        // B 组（置顶）→ A 组 → C1（置顶单条），组内 B2 置顶在前
+        expect(names.slice(0, 5)).toEqual(['B2', 'B1', 'A1', 'A2', 'C1']);
         expect(wrapper.find('[data-testid="airport-group-pinned-badge"]').exists()).toBe(true);
         const toggles = wrapper.findAll('button[aria-expanded]');
-        // 置顶分组默认展开，普通分组默认折叠
-        expect(toggles.some((btn) => btn.attributes('aria-expanded') === 'true')).toBe(true);
-        expect(toggles.some((btn) => btn.attributes('aria-expanded') === 'false')).toBe(true);
+        // 含置顶卡片的组也默认折叠
+        expect(toggles.every((btn) => btn.attributes('aria-expanded') === 'false')).toBe(true);
     });
 });
 
@@ -229,4 +228,3 @@ describe('置顶按钮与徽标', () => {
         expect(systemWrapper.find('[data-testid="profile-pin-toggle"]').exists()).toBe(false);
     });
 });
-

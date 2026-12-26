@@ -362,8 +362,8 @@
         (groups) => {
             const next = new Set(collapsedGroups.value);
             groups.forEach((group) => {
-                // 含置顶卡片的分组默认展开，避免置顶后看不到内容
-                if (!knownGroupKeys.value.has(group.key) && !isPinnedGroup(group.items)) {
+                // 所有机场分组默认折叠，保持列表清爽
+                if (!knownGroupKeys.value.has(group.key)) {
                     next.add(group.key);
                 }
             });
@@ -376,10 +376,7 @@
     const isGrouped = computed(() => collapsibleGroups.value.length > 0);
 
     const collapseAllGroups = () => {
-        // 置顶分组保持展开，否则置顶卡片会被藏起来
-        collapsedGroups.value = new Set(
-            collapsibleGroups.value.filter((g) => !isPinnedGroup(g.items)).map((g) => g.key)
-        );
+        collapsedGroups.value = new Set(collapsibleGroups.value.map((g) => g.key));
     };
 
     const expandAllGroups = () => {
@@ -576,35 +573,7 @@
         <div v-else-if="paginatedSubscriptions.length > 0" class="space-y-4">
             <!-- 按站点分组：同站点的多个订阅源折叠为一组 -->
             <template v-if="isGrouped">
-                <!-- 置顶的单条目订阅排在最前 -->
-                <div
-                    v-if="pinnedUngroupedSubscriptions.length > 0"
-                    class="grid gap-3"
-                    :class="gridClass"
-                >
-                    <div
-                        v-for="(subscription, index) in pinnedUngroupedSubscriptions"
-                        :key="subscription.id"
-                        class="list-item-animation"
-                        :style="{ '--delay-index': index }"
-                    >
-                        <Card
-                            :misub="subscription"
-                            :persistence-enabled="persistenceEnabled"
-                            :is-sorting="isSorting"
-                            @delete="handleDelete(subscription.id)"
-                            @change="handleSortEnd"
-                            @update="handleUpdate(subscription.id)"
-                            @edit="handleEdit(subscription.id)"
-                            @preview="handlePreview(subscription.id)"
-                            @qrcode="handleQRCode(subscription.id)"
-                            @toggle-pin="handleTogglePin(subscription.id)"
-                            @applyDetectedName="
-                                (name) => handleApplyDetectedName(subscription, name)
-                            "
-                        />
-                    </div>
-                </div>
+                <!-- 机场分组统一排在最上方（置顶分组优先），默认折叠 -->
                 <template v-for="group in visibleCollapsibleGroups" :key="group.key">
                     <div
                         class="rounded-xl border border-gray-100/80 bg-white/70 shadow-sm dark:border-white/10 dark:bg-gray-900/50"
@@ -725,6 +694,35 @@
                         </div>
                     </div>
                 </template>
+                <!-- 置顶的单条目订阅排在分组之后 -->
+                <div
+                    v-if="pinnedUngroupedSubscriptions.length > 0"
+                    class="grid gap-3"
+                    :class="gridClass"
+                >
+                    <div
+                        v-for="(subscription, index) in pinnedUngroupedSubscriptions"
+                        :key="subscription.id"
+                        class="list-item-animation"
+                        :style="{ '--delay-index': index }"
+                    >
+                        <Card
+                            :misub="subscription"
+                            :persistence-enabled="persistenceEnabled"
+                            :is-sorting="isSorting"
+                            @delete="handleDelete(subscription.id)"
+                            @change="handleSortEnd"
+                            @update="handleUpdate(subscription.id)"
+                            @edit="handleEdit(subscription.id)"
+                            @preview="handlePreview(subscription.id)"
+                            @qrcode="handleQRCode(subscription.id)"
+                            @toggle-pin="handleTogglePin(subscription.id)"
+                            @applyDetectedName="
+                                (name) => handleApplyDetectedName(subscription, name)
+                            "
+                        />
+                    </div>
+                </div>
                 <div v-if="ungroupedSubscriptions.length > 0" class="grid gap-3" :class="gridClass">
                     <div
                         v-for="(subscription, index) in ungroupedSubscriptions"

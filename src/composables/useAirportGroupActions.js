@@ -49,10 +49,20 @@ export function useAirportGroupActions({ subscriptions, updateSubscription }) {
 
     // 「手动归组」与「拆分分组」的载荷相同，都是 (订阅 id 列表, 机场身份)；
     // 拆分时面板已为每个订阅生成独立 groupId，这里无需区分。
+    // 指定分组即定义成员：目标组内未被勾选的订阅会退出该组，恢复自动分组。
     const setGroupIdentity = (ids, identity) => {
         const groupId = normalize(identity?.groupId);
         const name = normalize(identity?.name);
         if (!groupId || !name || !Array.isArray(ids)) return;
+        const selected = new Set(ids);
+        const hasTarget = subscriptions.value.some((sub) => selected.has(sub.id));
+        if (!hasTarget) return;
+        subscriptions.value.forEach((sub) => {
+            if (selected.has(sub.id)) return;
+            if (normalize(sub?.airportIdentity?.groupId) === groupId) {
+                updateSubscription({ ...sub, airportIdentity: null });
+            }
+        });
         applyIdentity(ids, { groupId, name });
     };
 
