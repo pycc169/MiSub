@@ -13,6 +13,22 @@ const BULK_IMPORT_NODE_PROTOCOLS = COMMON_NODE_PROTOCOLS;
 const BULK_IMPORT_NODE_REGEX = createProtocolRegex(BULK_IMPORT_NODE_PROTOCOLS, false);
 
 /**
+ * 区分 http(s) 代理节点与普通订阅链接：
+ * 代理节点由分享链接 / Clash 转换生成，形如 http://[user:pass@]host:port[?params]#备注，
+ * 必带端口，且带账号或 #备注；普通订阅链接没有 #备注、一般也无 userinfo。
+ */
+function isHttpProxyNodeUrl(line) {
+    try {
+        const parsed = new URL(line);
+        if (!/^https?:$/i.test(parsed.protocol)) return false;
+        if (!parsed.hostname || !parsed.port) return false;
+        return Boolean(parsed.username || parsed.password || parsed.hash);
+    } catch {
+        return false;
+    }
+}
+
+/**
  * 判断粘贴内容里是否含有前端无法解析、必须交给后端处理的节点格式：
  * - v2rayn:// 私有分享格式（base64 JSON，需要解码 + 证书指纹计算）
  * - Clash / mihomo YAML（proxies: ...）
@@ -37,9 +53,7 @@ export function useBulkImportLogic({ addSubscriptionsFromBulk, addNodesFromBulk 
     const convertViaServer = async (importText) => {
         try {
             const parsed = await api.post('/api/parse_subscription', { content: importText });
-            const converted = (parsed?.data?.nodes || [])
-                .map((node) => node?.url)
-                .filter(Boolean);
+            const converted = (parsed?.data?.nodes || []).map((node) => node?.url).filter(Boolean);
             if (!parsed?.success || converted.length === 0) return importText;
 
             // 订阅链接（http/https）后端不处理，原样保留
@@ -97,6 +111,7 @@ export function useBulkImportLogic({ addSubscriptionsFromBulk, addNodesFromBulk 
                         exclude: '',
                         customUserAgent: '',
                         notes: '',
+                        ...(/^https?:\/\//i.test(node.url) ? { isManualNode: true } : {}),
                     });
                 }
             });
@@ -117,7 +132,7 @@ export function useBulkImportLogic({ addSubscriptionsFromBulk, addNodesFromBulk 
                 notes: '',
             };
 
-            if (/^https?:\/\//.test(line) && !BULK_IMPORT_NODE_REGEX.test(line)) {
+            if (/^https?:\/\//i.test(line) && !isHttpProxyNodeUrl(line)) {
                 // 去重检查：订阅 URL
                 if (!existingUrls.has(line)) {
                     validSubs.push({ ...baseItem, id: generateSubscriptionId() });
@@ -127,7 +142,13 @@ export function useBulkImportLogic({ addSubscriptionsFromBulk, addNodesFromBulk 
                 const alreadyParsed = validNodes.some((n) => n.url === line);
                 // 去重检查：节点 URL
                 if (!alreadyParsed && !existingUrls.has(line)) {
-                    validNodes.push({ ...baseItem, id: generateNodeId() });
+                    const isHttpNode = /^https?:\/\//i.test(line);
+                    validNodes.push({
+                        ...baseItem,
+                        id: generateNodeId(),
+                        // http(s) 节点必须显式标记，否则会被订阅列表当成订阅链接
+                        ...(isHttpNode ? { isManualNode: true } : {}),
+                    });
                 }
             }
         });
