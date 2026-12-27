@@ -24,14 +24,18 @@ const d1CollectionCaches = new WeakMap();
 function getD1CollectionCache(database) {
     let cache = d1CollectionCaches.get(database);
     if (!cache) {
-        cache = new Map();
+        // entries 只缓存已解析的数据，绝不缓存 Promise：
+        // Workers 中上一个请求创建的 Promise 不能在后续请求里 await。
+        cache = { entries: new Map(), versions: new Map() };
         d1CollectionCaches.set(database, cache);
     }
     return cache;
 }
 
 function invalidateD1CollectionCache(database, table) {
-    getD1CollectionCache(database).delete(table);
+    const cache = getD1CollectionCache(database);
+    cache.entries.delete(table);
+    cache.versions.set(table, (cache.versions.get(table) || 0) + 1);
 }
 
 function isMissingTableError(error) {
@@ -42,17 +46,21 @@ function isMissingTableError(error) {
 async function readCachedD1Collection(database, table, loader) {
     const cache = getD1CollectionCache(database);
     const now = Date.now();
-    const existing = cache.get(table);
+    const existing = cache.entries.get(table);
     if (existing && now - existing.timestamp < D1_COLLECTION_CACHE_TTL_MS) {
-        return structuredClone(await existing.promise);
+        return structuredClone(existing.data);
     }
 
-    const promise = Promise.resolve().then(loader);
-    cache.set(table, { timestamp: now, promise });
+    const version = cache.versions.get(table) || 0;
     try {
-        return structuredClone(await promise);
+        const data = await loader();
+        // 读取期间发生过写入/失效时，不要把旧数据重新写回缓存。
+        if ((cache.versions.get(table) || 0) === version) {
+            cache.entries.set(table, { timestamp: Date.now(), data });
+        }
+        return structuredClone(data);
     } catch (error) {
-        if (cache.get(table)?.promise === promise) cache.delete(table);
+        if (cache.entries.get(table)?.timestamp === now) cache.entries.delete(table);
         throw error;
     }
 }
@@ -128,7 +136,11 @@ async function migrateSnapshotChunkColumn(d1Db) {
 }
 
 /** 按字节把节点数组切成若干 JSON 数组字符串 */
-export function splitNodesIntoChunks(nodes, maxBytes = SNAPSHOT_CHUNK_BYTES, maxChunks = MAX_SNAPSHOT_CHUNKS) {
+export function splitNodesIntoChunks(
+    nodes,
+    maxBytes = SNAPSHOT_CHUNK_BYTES,
+    maxChunks = MAX_SNAPSHOT_CHUNKS
+) {
     const encoder = new TextEncoder();
     const byteLength = (text) => encoder.encode(text).length;
     const chunks = [];
@@ -171,7 +183,8 @@ const D1_KNOWN_SETTINGS_KEYS = new Set([
     'misub_restore_snapshot_latest',
 ]);
 
-const d1SchemaPromises = new WeakMap();
+// 只记录 schema 已就绪的数据库实例，不缓存 Promise，避免跨请求 await。
+const d1SchemaReady = new WeakSet();
 
 /**
  * 早期版本用 (subscription_id, config_fingerprint) 复合主键，会按配置分多行。
@@ -190,7 +203,9 @@ async function migrateLegacySnapshotTable(d1Db) {
         }
 
         await d1Db
-            .prepare('ALTER TABLE subscription_node_snapshots RENAME TO subscription_node_snapshots_legacy')
+            .prepare(
+                'ALTER TABLE subscription_node_snapshots RENAME TO subscription_node_snapshots_legacy'
+            )
             .run();
         for (const statement of SNAPSHOT_TABLE_DDL) {
             await d1Db.prepare(statement).run();
@@ -216,21 +231,15 @@ async function migrateLegacySnapshotTable(d1Db) {
     }
 }
 
-export function ensureD1Schema(d1Db) {
-    if (!d1Db) return Promise.reject(new Error('D1 database not available'));
-    let promise = d1SchemaPromises.get(d1Db);
-    if (!promise) {
-        promise = (async () => {
-            for (const statement of D1_SCHEMA_STATEMENTS) {
-                await d1Db.prepare(statement).run();
-            }
-            await migrateLegacySnapshotTable(d1Db);
-            await migrateSnapshotChunkColumn(d1Db);
-        })();
-        d1SchemaPromises.set(d1Db, promise);
-        promise.catch(() => d1SchemaPromises.delete(d1Db));
+export async function ensureD1Schema(d1Db) {
+    if (!d1Db) throw new Error('D1 database not available');
+    if (d1SchemaReady.has(d1Db)) return;
+    for (const statement of D1_SCHEMA_STATEMENTS) {
+        await d1Db.prepare(statement).run();
     }
-    return promise;
+    await migrateLegacySnapshotTable(d1Db);
+    await migrateSnapshotChunkColumn(d1Db);
+    d1SchemaReady.add(d1Db);
 }
 
 /**
@@ -976,7 +985,9 @@ export class D1NodeStore {
 
         // 先做版本预检：旧结果直接放弃，避免"分片已换、主行未换"的错位
         const current = await this.db
-            .prepare('SELECT last_attempt_at FROM subscription_node_snapshots WHERE subscription_id = ?')
+            .prepare(
+                'SELECT last_attempt_at FROM subscription_node_snapshots WHERE subscription_id = ?'
+            )
             .bind(subscriptionId)
             .first();
         if (current && attemptAt && String(current.last_attempt_at || '') > String(attemptAt)) {
@@ -984,7 +995,9 @@ export class D1NodeStore {
         }
 
         const hasNodesArray = Array.isArray(snapshot.nodes);
-        const chunks = hasNodesArray ? splitNodesIntoChunks(snapshot.nodes) : [snapshot.nodesJson || '[]'];
+        const chunks = hasNodesArray
+            ? splitNodesIntoChunks(snapshot.nodes)
+            : [snapshot.nodesJson || '[]'];
         const useChunks = hasNodesArray && chunks.length > 1;
         const inlineJson = useChunks ? '[]' : chunks[0] || '[]';
 

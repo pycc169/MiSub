@@ -158,22 +158,11 @@ async function fetchRawNodesForSubscription(sub = {}) {
     };
 }
 
-const refreshLocks = new Map();
-
-async function withRefreshLock(subscriptionId, task) {
-    // 同一订阅正在刷新时，后来者直接等这一次的结果：
-    // 立即返回「已跳过」会让调用方拿到没有 success 的结果，被当成刷新失败上报。
-    const inFlight = refreshLocks.get(subscriptionId);
-    if (inFlight) return inFlight;
-
-    const run = Promise.resolve()
-        .then(task)
-        .finally(() => {
-            // 只释放自己创建的锁
-            if (refreshLocks.get(subscriptionId) === run) refreshLocks.delete(subscriptionId);
-        });
-    refreshLocks.set(subscriptionId, run);
-    return run;
+// 不再跨请求复用刷新 Promise：Workers 中上一个请求创建的 Promise 不能在后续请求里 await，
+// 否则会报 handle_cross_request_promise_resolution 并导致该订阅的刷新锁永久卡死。
+// 并发刷新由存储层的 last_attempt_at 版本保护兜底，晚到的旧结果不会覆盖新结果。
+function runRefreshTask(task) {
+    return Promise.resolve().then(task);
 }
 
 function parseSnapshotRow(row, sub) {
@@ -246,7 +235,7 @@ export async function refreshSubscriptionSnapshot(env, sub = {}, { reason = 'acc
     const fingerprint = buildNodeConfigFingerprint(sub);
     const attemptAt = new Date().toISOString();
 
-    return withRefreshLock(sub.id, async () => {
+    return runRefreshTask(async () => {
         const existing = await store.getSnapshot(sub.id);
         const previousCount = Number(existing?.node_count) || 0;
 
@@ -326,7 +315,9 @@ export async function decorateSubscriptionsWithSnapshots(env, subscriptions = []
     const store = StorageFactory.createNodeStore(env);
     if (!store) return subscriptions;
     try {
-        const rows = await store.listSnapshotsFor(subscriptions.map((item) => item?.id).filter(Boolean));
+        const rows = await store.listSnapshotsFor(
+            subscriptions.map((item) => item?.id).filter(Boolean)
+        );
         const byId = new Map(rows.map((row) => [row.subscription_id, row]));
         return subscriptions.map((sub) => {
             if (!sub?.id) return sub;
@@ -350,7 +341,8 @@ export async function decorateSubscriptionsWithSnapshots(env, subscriptions = []
             // 开启持久化后输出链路以快照为准，旧保护性缓存不再写入；
             // 卡片“缓存时间”读取 nodeCacheUpdatedAt/nodeCacheCount，这里从快照同步。
             if (sub.enableNodeCache === true) {
-                decorated.nodeCacheUpdatedAt = row.last_success_at || sub.nodeCacheUpdatedAt || null;
+                decorated.nodeCacheUpdatedAt =
+                    row.last_success_at || sub.nodeCacheUpdatedAt || null;
                 decorated.nodeCacheCount =
                     Number(row.node_count) || Number(sub.nodeCacheCount) || 0;
             }
@@ -380,7 +372,10 @@ export async function maybeRefreshDueNodes(context, subscriptions = null, option
 
     let candidates = subscriptions;
     if (!Array.isArray(candidates)) {
-        const storageAdapter = StorageFactory.createAdapter(env, await StorageFactory.getStorageType(env));
+        const storageAdapter = StorageFactory.createAdapter(
+            env,
+            await StorageFactory.getStorageType(env)
+        );
         candidates =
             typeof storageAdapter.getAllSubscriptions === 'function'
                 ? await storageAdapter.getAllSubscriptions()
@@ -425,11 +420,13 @@ export async function maybeRefreshDueNodes(context, subscriptions = null, option
     if (scheduledSubs.length === 0) return { scheduled: 0, skipped: true, reason: 'not-due' };
 
     const tasks = scheduledSubs.map((sub) =>
-        refreshSubscriptionSnapshot(env, sub, { reason: options.reason || 'access' }).catch((error) => ({
-            success: false,
-            subscriptionId: sub.id,
-            error: error?.message || String(error),
-        }))
+        refreshSubscriptionSnapshot(env, sub, { reason: options.reason || 'access' }).catch(
+            (error) => ({
+                success: false,
+                subscriptionId: sub.id,
+                error: error?.message || String(error),
+            })
+        )
     );
     const batch = Promise.all(tasks);
     if (typeof context?.waitUntil === 'function' && !options.awaitRun) {
@@ -480,7 +477,10 @@ function normalizeBackfillState(settings = {}) {
 
 async function readSettingsForBackfill(env) {
     try {
-        const storageAdapter = StorageFactory.createAdapter(env, await StorageFactory.getStorageType(env));
+        const storageAdapter = StorageFactory.createAdapter(
+            env,
+            await StorageFactory.getStorageType(env)
+        );
         return (await storageAdapter.get(KV_KEY_SETTINGS)) || {};
     } catch {
         return {};
@@ -493,7 +493,10 @@ async function readSettingsForBackfill(env) {
  * 据此整包写回会清空令牌、存储类型等全部设置。
  */
 async function readLatestSettingsStrictly(env) {
-    const storageAdapter = StorageFactory.createAdapter(env, await StorageFactory.getStorageType(env));
+    const storageAdapter = StorageFactory.createAdapter(
+        env,
+        await StorageFactory.getStorageType(env)
+    );
     if (typeof storageAdapter.readSettingsStrictly !== 'function') {
         // 适配器不支持严格读取时保持原有行为
         return readSettingsForBackfill(env);
@@ -515,7 +518,10 @@ async function writeBackfillState(env, state) {
         );
         return null;
     }
-    const storageAdapter = StorageFactory.createAdapter(env, await StorageFactory.getStorageType(env));
+    const storageAdapter = StorageFactory.createAdapter(
+        env,
+        await StorageFactory.getStorageType(env)
+    );
     const nextSettings = { ...latestSettings, nodePersistenceBackfill: state };
     await storageAdapter.put(KV_KEY_SETTINGS, nextSettings);
     SettingsCache.clear();
@@ -550,7 +556,10 @@ export async function startNodeBackfill(env, { requestUrl = '' } = {}) {
         console.warn('[NodePersistence] ensure schema failed:', error?.message || error);
     }
 
-    const storageAdapter = StorageFactory.createAdapter(env, await StorageFactory.getStorageType(env));
+    const storageAdapter = StorageFactory.createAdapter(
+        env,
+        await StorageFactory.getStorageType(env)
+    );
     const subscriptions =
         typeof storageAdapter.getAllSubscriptions === 'function'
             ? await storageAdapter.getAllSubscriptions()
@@ -572,7 +581,10 @@ export async function startNodeBackfill(env, { requestUrl = '' } = {}) {
 /**
  * 跑一批；还有剩余就用内部接口自触发下一批（页面关掉也能继续）。
  */
-export async function runNextBackfillBatch(env, { requestUrl = '', state: providedState = null } = {}) {
+export async function runNextBackfillBatch(
+    env,
+    { requestUrl = '', state: providedState = null } = {}
+) {
     if (!env?.MISUB_DB) return { ran: 0, done: true, reason: 'no-d1' };
     const settings = await readSettingsForBackfill(env);
     if (!isNodePersistenceEnabled(env, settings)) {
@@ -585,7 +597,10 @@ export async function runNextBackfillBatch(env, { requestUrl = '', state: provid
         return { ran: 0, done: true, reason: 'chain-limit' };
     }
 
-    const storageAdapter = StorageFactory.createAdapter(env, await StorageFactory.getStorageType(env));
+    const storageAdapter = StorageFactory.createAdapter(
+        env,
+        await StorageFactory.getStorageType(env)
+    );
     const subscriptions =
         typeof storageAdapter.getAllSubscriptions === 'function'
             ? await storageAdapter.getAllSubscriptions()
@@ -628,7 +643,12 @@ export async function runNextBackfillBatch(env, { requestUrl = '', state: provid
         }
     }
 
-    return { ran: batchSubs.length, done: remaining.length === 0, remaining: remaining.length, results };
+    return {
+        ran: batchSubs.length,
+        done: remaining.length === 0,
+        remaining: remaining.length,
+        results,
+    };
 }
 
 function triggerNextBackfillHop(requestUrl, token) {

@@ -219,10 +219,9 @@ describe('Storage adapter row-level APIs', () => {
         const firstAdapter = StorageFactory.createAdapter({ MISUB_DB: d1 }, 'd1');
         const secondAdapter = StorageFactory.createAdapter({ MISUB_DB: d1 }, 'd1');
 
-        const [firstSubs, secondSubs] = await Promise.all([
-            firstAdapter.getAllSubscriptions(),
-            secondAdapter.getAllSubscriptions(),
-        ]);
+        // 不缓存跨请求 Promise：顺序读取走已解析数据缓存，只查一次 D1。
+        const firstSubs = await firstAdapter.getAllSubscriptions();
+        const secondSubs = await secondAdapter.getAllSubscriptions();
         expect(firstSubs).toHaveLength(1);
         expect(secondSubs).toHaveLength(1);
         expect(queryCounts.subscriptions).toBe(1);
