@@ -153,10 +153,13 @@ export async function handleExternalManualNodesRequest(request, env, selector = 
 
         const all = await storageAdapter.getAllSubscriptions();
         const timestamp = nowIso();
+        const nodeUrl = String(payload.url).trim();
         const item = {
             id: generateId('node'),
             name: String(payload.name).trim(),
-            url: String(payload.url).trim(),
+            url: nodeUrl,
+            // http(s) 代理节点显式标记，保证与前端手动节点判定一致
+            ...(/^https?:\/\//i.test(nodeUrl) ? { isManualNode: true } : {}),
             enabled: payload.enabled !== false,
             group: String(payload.group || '').trim(),
             tags: normalizeStringArray(payload.tags),
@@ -191,6 +194,7 @@ export async function handleExternalManualNodesRequest(request, env, selector = 
                 : {}),
             updatedAt: nowIso(),
         };
+        if (/^https?:\/\//i.test(String(updated.url || '').trim())) updated.isManualNode = true;
         if (!String(updated.name || '').trim())
             return createExternalError(
                 'manual_node_name_required',

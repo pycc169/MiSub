@@ -118,8 +118,9 @@ Content-Type: application/json
 
 只表示 **手动节点**，必须满足：
 
-- `url` 不是 `http(s)`
-- `url` 必须匹配受支持的节点协议，如：
+- `url` 匹配受支持的节点协议（如 `ss://`、`vless://`、`trojan://` 等），**或**是带 userinfo（`user:pass@host:port`）或 `isManualNode: true` 标记的 `http(s)://` 代理链接
+- 不带 userinfo 的普通 `http(s)://` 链接仍视为远程订阅，不会出现在 manual-nodes 中
+- 受支持的节点协议示例：
     - `ss://`
     - `ssr://`
     - `vmess://`

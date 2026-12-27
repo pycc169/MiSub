@@ -1,38 +1,16 @@
-const NODE_PROTOCOLS = [
-    'ss',
-    'ssr',
-    'vmess',
-    'vless',
-    'trojan',
-    'hysteria',
-    'hysteria2',
-    'hy',
-    'hy2',
-    'tuic',
-    'anytls',
-    'socks5',
-    'socks',
-    'snell',
-    'naive+https',
-    'naive+quic',
-    'naive+http',
-    'wireguard',
-];
-
-const NODE_PROTOCOL_REGEX = new RegExp(
-    `^(${NODE_PROTOCOLS.map((protocol) => protocol.replace('+', '\\+')).join('|')}):\\/\\/`,
-    'i'
-);
+import { isManualNodeRecord } from './system-profile.js';
 
 export function isRemoteSubscription(item) {
-    return typeof item?.url === 'string' && /^https?:\/\//i.test(item.url.trim());
+    if (typeof item?.url !== 'string') return false;
+    const url = item.url.trim();
+    if (!/^https?:\/\//i.test(url)) return false;
+    // 带 userinfo 或 isManualNode=true 的 http(s) 代理属于手动节点，不算远程订阅
+    return !isManualNodeRecord(item);
 }
 
 export function isManualNode(item) {
-    if (typeof item?.url !== 'string') return false;
-    const url = item.url.trim();
-    if (!url || /^https?:\/\//i.test(url)) return false;
-    return NODE_PROTOCOL_REGEX.test(url);
+    // 与前端 isManualNodeEntry / Nodes 组判定保持一致（含 http/https 代理节点）
+    return isManualNodeRecord(item);
 }
 
 export function detectNodeProtocol(url = '') {
